@@ -25,6 +25,96 @@ function dueDate(choice: DueChoice): string | null {
   return d.toISOString();
 }
 
+type Member = ReturnType<typeof useMembers>['rows'][number];
+
+/** Úprava existujúcej úlohy priamo v karte. Dieťa (vlastná úloha) mení len názov, poznámku a termín. */
+function TaskEditor({
+  task,
+  members,
+  full,
+  onDone,
+}: {
+  task: TaskRow;
+  members: Member[];
+  /** Dospelý: smie meniť aj priradenie a schvaľovanie. */
+  full: boolean;
+  onDone: () => void;
+}) {
+  const { t, intl } = useI18n();
+  const [title, setTitle] = useState(task.title);
+  const [notes, setNotes] = useState(task.notes ?? '');
+  const [assignee, setAssignee] = useState<string | null>(task.assignee_id);
+  const [due, setDue] = useState<DueChoice | 'keep'>(task.due_at ? 'keep' : 'none');
+  const [needsApproval, setNeedsApproval] = useState(task.needs_approval);
+  const [error, setError] = useState<string | null>(null);
+  const assigneeRole = members.find((m) => m.profile_id === assignee)?.role;
+
+  async function save() {
+    const parsed = taskInputSchema.safeParse({
+      title,
+      notes: notes.trim() || null,
+      assignee_id: assignee,
+      due_at: due === 'keep' ? task.due_at : dueDate(due),
+      needs_approval: assigneeRole === 'child' && needsApproval,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? null);
+      return;
+    }
+    const { assignee_id, needs_approval, ...basic } = parsed.data;
+    const { error } = await supabase
+      .from('tasks')
+      .update(full ? { ...basic, assignee_id, needs_approval } : basic)
+      .eq('id', task.id);
+    setError(error?.message ?? null);
+    if (!error) onDone();
+  }
+
+  return (
+    <>
+      <Field value={title} onChangeText={setTitle} placeholder={t('tasks.placeholder')} />
+      <Field value={notes} onChangeText={setNotes} placeholder={t('tasks.notesPlaceholder')} multiline />
+      {full && (
+        <Row wrap>
+          <Button variant={assignee === null ? 'primary' : 'quiet'} label={t('tasks.unassigned')} onPress={() => setAssignee(null)} />
+          {members.map((m) => (
+            <Button
+              key={m.profile_id}
+              variant={assignee === m.profile_id ? 'primary' : 'quiet'}
+              label={m.profile?.display_name ?? '?'}
+              onPress={() => setAssignee(m.profile_id)}
+            />
+          ))}
+        </Row>
+      )}
+      <Row wrap>
+        {task.due_at && (
+          <Button
+            variant={due === 'keep' ? 'primary' : 'quiet'}
+            label={t('tasks.dueKeep', { date: new Date(task.due_at).toLocaleDateString(intl) })}
+            onPress={() => setDue('keep')}
+          />
+        )}
+        {DUE_CHOICES.map((c) => (
+          <Button key={c} variant={due === c ? 'primary' : 'quiet'} label={t(`tasks.dueChoice.${c}`)} onPress={() => setDue(c)} />
+        ))}
+      </Row>
+      {full && assigneeRole === 'child' && (
+        <Button
+          variant={needsApproval ? 'primary' : 'quiet'}
+          label={t('tasks.requireApproval')}
+          onPress={() => setNeedsApproval(!needsApproval)}
+        />
+      )}
+      <ErrorText text={error} />
+      <Row>
+        <Button label={t('tasks.save')} onPress={save} disabled={!title.trim()} />
+        <Button variant="quiet" label={t('tasks.cancel')} onPress={onDone} />
+      </Row>
+    </>
+  );
+}
+
 export default function TasksScreen() {
   const { family, role } = useCurrentFamily();
   const { session } = useAuth();
@@ -38,6 +128,7 @@ export default function TasksScreen() {
   const canAssignOthers = can(role, 'task.create.any');
   const assigneeRole = members.find((m) => m.profile_id === assignee)?.role;
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const { rows, error: loadError, loading, refresh } = useLiveQuery<TaskRow>('tasks', family.id, () =>
     supabase
       .from('tasks')
@@ -72,6 +163,12 @@ export default function TasksScreen() {
     refresh();
   }
 
+  async function remove(task: TaskRow) {
+    const { error } = await supabase.from('tasks').delete().eq('id', task.id);
+    setError(error?.message ?? null);
+    refresh();
+  }
+
   return (
     <Screen title={t('tasks.title')}>
       {(can(role, 'task.create.any') || can(role, 'task.create.self')) && (
@@ -81,7 +178,8 @@ export default function TasksScreen() {
         </Row>
       )}
       {canAssignOthers && (
-        <Row>
+        <Row wrap>
+          <ThemedText type="smallBold">{t('tasks.assignTo')}</ThemedText>
           <Button variant={assignee === null ? 'primary' : 'quiet'} label={t('tasks.unassigned')} onPress={() => setAssignee(null)} />
           {members.map((m) => (
             <Button
@@ -115,13 +213,34 @@ export default function TasksScreen() {
           task.due_at ? t('tasks.due', { date: new Date(task.due_at).toLocaleDateString(intl) }) : null,
           task.needs_approval ? t('tasks.needsApproval') : null,
         ].filter(Boolean);
+        // Rovnaké pravidlá ako v databáze: dospelý všetko, dieťa len úlohu, ktorú si samo dalo.
+        const ownSelfTask = task.created_by === me && task.assignee_id === me;
+        const canEdit = isAdult(role) || ownSelfTask;
+        if (editingId === task.id) {
+          return (
+            <Card key={task.id}>
+              <TaskEditor
+                task={task}
+                members={members}
+                full={isAdult(role)}
+                onDone={() => {
+                  setEditingId(null);
+                  refresh();
+                }}
+              />
+            </Card>
+          );
+        }
         return (
           <Card key={task.id}>
             <ThemedText style={task.status !== 'open' ? { textDecorationLine: 'line-through' } : undefined}>{task.title}</ThemedText>
+            {task.notes ? (
+              <ThemedText type="small">{task.notes}</ThemedText>
+            ) : null}
             <ThemedText type="small" themeColor="textSecondary">
               {meta.join(' · ')}
             </ThemedText>
-            <Row>
+            <Row wrap>
               {editable && task.status === 'open' && (
                 <Button variant="quiet" label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
               )}
@@ -131,6 +250,8 @@ export default function TasksScreen() {
               {can(role, 'task.approve') && task.status === 'done' && task.needs_approval && (
                 <Button variant="quiet" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
               )}
+              {canEdit && <Button variant="quiet" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
+              {canEdit && <Button variant="quiet" label={t('common.delete')} onPress={() => remove(task)} />}
             </Row>
           </Card>
         );

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
@@ -30,9 +31,6 @@ export default function SignInScreen() {
 
   return (
     <Screen title={mode === 'in' ? t('signIn.title') : t('signUp.title')}>
-      <ThemedText themeColor="textSecondary">
-        {t('signIn.childHint')}
-      </ThemedText>
       {mode === 'up' && <Field placeholder={t('signIn.name')} value={name} onChangeText={setName} autoComplete="name" />}
       <Field
         placeholder={t('signIn.email')}
@@ -51,6 +49,10 @@ export default function SignInScreen() {
         label={mode === 'in' ? t('signIn.noAccount') : t('signUp.haveAccount')}
         onPress={() => setMode(mode === 'in' ? 'up' : 'in')}
       />
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: 16 }}>
+        {t('signIn.childHint')}
+      </ThemedText>
+      <Button variant="quiet" label={t('childLogin.open')} onPress={() => router.push('/child-login')} />
     </Screen>
   );
 }

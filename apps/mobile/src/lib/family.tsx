@@ -4,12 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useState, type Props
 import { useAuth } from './auth';
 import { supabase } from './supabase';
 
-type Membership = { family: Family; role: FamilyRole };
+type Membership = { family: Family; role: FamilyRole; status: 'pending' | 'active' };
 
 type FamilyState = {
   loading: boolean;
   memberships: Membership[];
+  /** Aktívne členstvo, s ktorým sa pracuje. */
   current: Membership | null;
+  /** Rodiny, kde člen čaká na schválenie adminom. */
+  pending: Membership[];
   select: (familyId: string) => void;
   reload: () => Promise<void>;
 };
@@ -20,7 +23,7 @@ async function fetchMemberships(userId: string | undefined): Promise<Membership[
   if (!userId) return [];
   const { data, error } = await supabase
     .from('family_members')
-    .select('role, family:families(*)')
+    .select('role, status, family:families(*)')
     .eq('profile_id', userId);
   if (error) console.warn(error.message);
   return ((data ?? []) as unknown as Membership[]).filter((r) => r.family);
@@ -49,10 +52,12 @@ export function FamilyProvider({ children }: PropsWithChildren) {
     };
   }, [userId]);
 
-  const current = memberships.find((m) => m.family.id === currentId) ?? memberships[0] ?? null;
+  const active = memberships.filter((m) => m.status === 'active');
+  const pending = memberships.filter((m) => m.status === 'pending');
+  const current = active.find((m) => m.family.id === currentId) ?? active[0] ?? null;
 
   return (
-    <FamilyContext.Provider value={{ loading, memberships, current, select: setCurrentId, reload }}>
+    <FamilyContext.Provider value={{ loading, memberships, current, pending, select: setCurrentId, reload }}>
       {children}
     </FamilyContext.Provider>
   );

@@ -31,7 +31,67 @@ beforeAll(async () => {
   });
   await asUser(db, otec, (tx) => tx.query(`select public.accept_invitation($1)`, [codes.adult]));
   await asUser(db, dieta, (tx) => tx.query(`select public.accept_invitation($1)`, [codes.child]));
+  pendingSnapshot = await asUser(db, dieta, async (tx) => ({
+    families: (await tx.query(`select name from public.families`)).rows,
+    members: (await tx.query(`select status from public.family_members`)).rows,
+    messages: (await tx.query(`select * from public.messages`)).rows.length,
+    canPost: false,
+  }));
+  pendingSnapshot.canPost = await asUser(db, dieta, (tx) =>
+    tx.query(`insert into public.messages (family_id, body) values ($1, 'test')`, [familyId]),
+  ).then(() => true, () => false);
+  otecApprovesDieta = await asUser(db, otec, (tx) =>
+    tx.query(`update public.family_members set status = 'active' where profile_id = $1`, [dieta]),
+  ).then((r) => r.affectedRows ?? 0, () => -1);
+  await asUser(db, mama, (tx) =>
+    tx.query(`update public.family_members set status = 'active' where family_id = $1 and status = 'pending'`, [familyId]),
+  );
 }, 60_000);
+
+let pendingSnapshot: { families: unknown[]; members: unknown[]; messages: number; canPost: boolean };
+let otecApprovesDieta: number;
+
+describe('schvaľovanie nových členov', () => {
+  it('čakajúci člen vidí len názov rodiny a svoje členstvo', () => {
+    expect(pendingSnapshot.families).toEqual([{ name: 'Novákovci' }]);
+    expect(pendingSnapshot.members).toEqual([{ status: 'pending' }]);
+    expect(pendingSnapshot.messages).toBe(0);
+    expect(pendingSnapshot.canPost).toBe(false);
+  });
+
+  it('čakajúceho člena nemôže schváliť nikto okrem admina', () => {
+    // otec ešte sám čakal, takže jeho pokus nesmie nič zmeniť
+    expect(otecApprovesDieta).toBe(0);
+  });
+
+  it('admin dostane notifikáciu o žiadosti a schválenie sa zapíše', async () => {
+    const outbox = await db.query<{ kind: string; recipient_ids: string[] }>(
+      `select kind, recipient_ids from public.notification_outbox where kind = 'member_pending'`,
+    );
+    expect(outbox.rows).toHaveLength(2);
+    expect(outbox.rows.every((r) => r.recipient_ids.length === 1 && r.recipient_ids[0] === mama)).toBe(true);
+    const { rows } = await db.query<{ approved_by: string }>(`select approved_by from public.family_members where profile_id = $1`, [dieta]);
+    expect(rows[0]?.approved_by).toBe(mama);
+  });
+
+  it('dospelý nemôže schváliť ďalšieho čakajúceho', async () => {
+    const novy = await createUser(db, 'Babka');
+    const code = await asUser(db, mama, async (tx) => {
+      const { rows } = await tx.query<{ code: string }>(
+        `insert into public.invitations (family_id, role) values ($1, 'adult') returning code`,
+        [familyId],
+      );
+      return rows[0]!.code;
+    });
+    await asUser(db, novy, (tx) => tx.query(`select public.accept_invitation($1)`, [code.toLowerCase()]));
+    const res = await asUser(db, otec, (tx) =>
+      tx.query(`update public.family_members set status = 'active' where profile_id = $1`, [novy]),
+    );
+    expect(res.affectedRows).toBe(0);
+    const ok = await asUser(db, mama, (tx) => tx.query(`delete from public.family_members where profile_id = $1`, [novy]));
+    expect(ok.affectedRows).toBe(1);
+  });
+});
 
 const fails = (p: Promise<unknown>) => expect(p).rejects.toThrow();
 
@@ -47,6 +107,10 @@ describe('rodina a členstvo', () => {
     );
     const roles = Object.fromEntries(rows.map((r) => [r.profile_id, r.role]));
     expect(roles).toEqual({ [mama]: 'admin', [otec]: 'adult', [dieta]: 'child' });
+  });
+
+  it('pozvánku nejde prijať s kódom, ktorý neexistuje', async () => {
+    await fails(asUser(db, cudzi, (tx) => tx.query(`select public.accept_invitation('NEEXISTUJE')`)));
   });
 
   it('pozvánku nejde použiť dvakrát', async () => {
@@ -227,5 +291,20 @@ describe('admin', () => {
     expect(res.affectedRows).toBe(1);
     const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from public.messages`);
     expect(rows[0]?.n).toBe(0);
+  });
+});
+
+describe('notifikácie', () => {
+  it('nový odkaz a pridelená úloha sa zaradia do fronty, tajné tabuľky klient nečíta', async () => {
+    const f = await asUser(db, mama, async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(`select public.create_family('Druhá rodina') as id`);
+      return rows[0]!.id;
+    });
+    const before = (await db.query<{ n: number }>(`select count(*)::int n from public.notification_outbox`)).rows[0]!.n;
+    await asUser(db, mama, (tx) => tx.query(`insert into public.messages (family_id, body) values ($1, 'Sama')`, [f]));
+    const after = (await db.query<{ n: number }>(`select count(*)::int n from public.notification_outbox`)).rows[0]!.n;
+    expect(after).toBe(before); // nikto iný v rodine nie je
+    await fails(asUser(db, mama, (tx) => tx.query(`select * from public.notification_outbox`)));
+    await fails(asUser(db, mama, (tx) => tx.query(`select * from public.child_login_codes`)));
   });
 });

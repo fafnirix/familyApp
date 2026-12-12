@@ -8,7 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 
 export default function OnboardingScreen() {
-  const { reload } = useFamily();
+  const { reload, pending } = useFamily();
   const { t } = useI18n();
   const [familyName, setFamilyName] = useState('');
   const [code, setCode] = useState('');
@@ -32,6 +32,15 @@ export default function OnboardingScreen() {
 
   return (
     <Screen title={t('onboarding.title')}>
+      {pending.map((m) => (
+        <Card key={m.family.id}>
+          <ThemedText type="smallBold">{m.family.name}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('onboarding.pending')}
+          </ThemedText>
+          <Button variant="quiet" label={t('onboarding.checkAgain')} onPress={() => reload()} />
+        </Card>
+      ))}
       <Card>
         <ThemedText type="smallBold">{t('onboarding.create')}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Testy databázovej schémy a RLS pravidiel nad PGlite (Postgres vo WebAssembly), bez Dockeru.",
+  "description": "Testy databázovej schémy, RLS pravidiel (PGlite) a čistej logiky Edge Functions.",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -12,6 +12,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^22.0.0",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ical.js": "^2.2.1"
   }
 }

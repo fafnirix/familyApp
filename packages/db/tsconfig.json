@@ -6,7 +6,16 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "allowImportingTsExtensions": true
   },
-  "include": ["test"]
+  "include": [
+    "test",
+    "../../supabase/functions/_shared/crypto.ts",
+    "../../supabase/functions/_shared/ics.ts",
+    "../../supabase/functions/_shared/google.ts",
+    "../../supabase/functions/_shared/push.ts"
+  ]
 }

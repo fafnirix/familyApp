@@ -12,8 +12,9 @@ Plán a architektúra: [Rodinná aplikácia – architektúra a plán MVP](https
 | `apps/mobile` | Appka pre iOS, Android a web (Expo SDK 58, Expo Router) |
 | `apps/admin` | Admin web pre správu rodiny (Next.js 16) |
 | `packages/shared` | Zdieľané typy, validácia (Zod), matica oprávnení a preklady |
-| `packages/db` | Testy databázovej schémy a RLS pravidiel nad PGlite |
-| `supabase` | Konfigurácia Supabase, migrácie a seed |
+| `packages/db` | Testy databázovej schémy a RLS pravidiel (PGlite) a logiky Edge Functions |
+| `supabase` | Konfigurácia Supabase, migrácie, seed a `schedules.sql` |
+| `supabase/functions` | Edge Functions (Deno): detské účty, kalendáre, notifikácie |
 
 ## Rýchly štart
 
@@ -35,8 +36,38 @@ Mobil: `pnpm --filter @family/mobile start` a naskenuj QR kód v Expo Go.
 ```bash
 pnpm typecheck
 pnpm lint
-pnpm test        # vrátane 18 testov RLS pravidiel, Docker netreba
+pnpm test        # RLS pravidlá, ICS a Google parsovanie, šifrovanie; Docker netreba
+cd supabase/functions && deno check */index.ts
 ```
+
+## Edge Functions
+
+| Funkcia | Kto volá | Čo robí |
+| --- | --- | --- |
+| `create-child` | dospelý | založí dieťaťu účet bez e-mailu; od admina je hneď aktívny, inak čaká na schválenie |
+| `child-login-code` | dospelý | vygeneruje jednorazový kód a QR na prihlásenie dieťaťa (platí 10 minút) |
+| `redeem-child-code` | telefón dieťaťa | vymení kód za prihlásenie |
+| `calendar-ics-add` | dospelý | pripojí kalendár cez ICS odkaz (iCloud, Outlook, Google), len čítanie |
+| `google-oauth-start`, `google-oauth-callback` | dospelý, Google | prepojenie Google Kalendára (len čítanie) |
+| `calendar-sync` | plánovač, každých 15 minút | stiahne udalosti na 7 dní dozadu a 60 dní dopredu |
+| `notify` | webhook a plánovač | odošle push notifikácie z fronty `notification_outbox` |
+
+Nasadenie:
+
+```bash
+cp supabase/functions/.env.example supabase/functions/.env   # doplň tajomstvá
+npx supabase secrets set --env-file supabase/functions/.env
+npx supabase functions deploy
+# potom raz spusti supabase/schedules.sql v SQL editore (pg_cron, pg_net)
+```
+
+Push notifikácie potrebujú EAS projekt (`npx eas-cli init` v `apps/mobile`, doplní `extra.eas.projectId`)
+a vývojársky alebo produkčný build appky; v Expo Go na Androide nefungujú.
+
+## Nový člen rodiny
+
+Kto prijme pozvánku, čaká na schválenie adminom (v appke Ja → Čakajú na schválenie alebo v admin webe).
+Dieťa, ktoré založí dospelý (nie admin), tiež čaká na schválenie. Čakajúci člen nevidí nič okrem názvu rodiny.
 
 ## Roly
 
@@ -56,6 +87,6 @@ z `packages/shared/src/permissions.ts` len na skrývanie tlačidiel.
 
 ## Stav
 
-Fáza 0 (kostra) je hotová: schéma a RLS, prihlásenie e-mailom, rodina a pozvánky, nástenka, nákupné zoznamy, úlohy,
-zobrazenie udalostí kalendára a admin web. Ďalej pozri plán: detské účty s QR prihlásením, synchronizácia
-Google a ICS kalendárov (iCloud, Outlook), push notifikácie.
+- Fáza 0: schéma a RLS, prihlásenie e-mailom, rodina a pozvánky, nástenka, nákupné zoznamy, úlohy, admin web.
+- Fáza 1: schvaľovanie členov adminom, detské účty s QR prihlásením, kalendáre Google a ICS (iCloud, Outlook),
+  push notifikácie, priradenie úloh a termíny, schvaľovanie splnených úloh detí.

@@ -1,5 +1,6 @@
 import { LOCALES, type Locale } from '@family/shared';
 
+import { FamilySection } from '@/components/family-section';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -17,9 +18,10 @@ export default function MeScreen() {
       <Card>
         <ThemedText>{session?.user.email}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {family.name} · {role}
+          {family.name} · {t(`role.${role}`)}
         </ThemedText>
       </Card>
+      <FamilySection familyId={family.id} role={role} />
       <ThemedText type="smallBold">{t('me.language')}</ThemedText>
       <Row>
         {(Object.keys(LOCALES) as Locale[]).map((code) => (

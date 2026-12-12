@@ -16,7 +16,13 @@ import { setLocale, useI18n } from "@/lib/i18n";
 import { getSupabase } from "@/lib/supabase";
 
 type Membership = { role: FamilyRole; family: Family };
-type MemberRow = { profile_id: string; role: FamilyRole; joined_at: string; profile: { display_name: string } | null };
+type MemberRow = {
+  profile_id: string;
+  role: FamilyRole;
+  status: "pending" | "active";
+  joined_at: string;
+  profile: { display_name: string; is_child_account: boolean } | null;
+};
 type ActivityRow = { id: number; action: string; entity: string; at: string; actor: { display_name: string } | null };
 
 const button = "rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50";
@@ -98,10 +104,12 @@ function Dashboard({ userId }: { userId: string }) {
   useEffect(() => {
     getSupabase()
       .from("family_members")
-      .select("role, family:families(*)")
+      .select("role, status, family:families(*)")
       .eq("profile_id", userId)
       .then(({ data }) => {
-        const rows = ((data ?? []) as unknown as Membership[]).filter((m) => m.family && isAdult(m.role));
+        const rows = ((data ?? []) as unknown as (Membership & { status: string })[]).filter(
+          (m) => m.family && m.status === "active" && isAdult(m.role),
+        );
         setMemberships(rows);
       });
   }, [userId]);
@@ -136,7 +144,7 @@ async function fetchFamilyData(familyId: string, isAdmin: boolean): Promise<Fami
   const [m, i, a] = await Promise.all([
     supabase
       .from("family_members")
-      .select("profile_id, role, joined_at, profile:profiles(display_name)")
+      .select("profile_id, role, status, joined_at, profile:profiles(display_name, is_child_account)")
       .eq("family_id", familyId)
       .order("joined_at"),
     isAdmin
@@ -199,6 +207,43 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
     <div className="flex flex-col gap-8">
       {error && <p className="text-sm text-red-600">{error}</p>}
 
+      {isAdmin && members.some((m) => m.status === "pending") && (
+        <section className="flex flex-col gap-3 rounded-xl border border-amber-400/60 p-4">
+          <h3 className="text-lg font-semibold">{t("admin.pendingTitle")}</h3>
+          {members
+            .filter((m) => m.status === "pending")
+            .map((m) => (
+              <div key={m.profile_id} className="flex items-center justify-between gap-2">
+                <span>
+                  {m.profile?.display_name ?? "?"} · {t(`role.${m.role}`)}
+                </span>
+                <span className="flex gap-2">
+                  <button
+                    className={primary}
+                    onClick={() =>
+                      run(
+                        supabase
+                          .from("family_members")
+                          .update({ status: "active" })
+                          .eq("family_id", family.id)
+                          .eq("profile_id", m.profile_id),
+                      )
+                    }>
+                    {t("family.approve")}
+                  </button>
+                  <button
+                    className={quiet}
+                    onClick={() =>
+                      run(supabase.from("family_members").delete().eq("family_id", family.id).eq("profile_id", m.profile_id))
+                    }>
+                    {t("family.reject")}
+                  </button>
+                </span>
+              </div>
+            ))}
+        </section>
+      )}
+
       <section className="flex flex-col gap-3">
         <h3 className="text-lg font-semibold">{t("admin.members")}</h3>
         <table className="w-full text-left text-sm">
@@ -211,7 +256,9 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
             </tr>
           </thead>
           <tbody>
-            {members.map((m) => (
+            {members
+              .filter((m) => m.status === "active")
+              .map((m) => (
               <tr key={m.profile_id} className="border-t border-black/10 dark:border-white/10">
                 <td className="py-2">{m.profile?.display_name ?? "?"}</td>
                 <td>
@@ -251,7 +298,7 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
                   )}
                 </td>
               </tr>
-            ))}
+              ))}
           </tbody>
         </table>
       </section>

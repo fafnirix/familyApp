@@ -7,6 +7,7 @@ import { useColorScheme } from 'react-native';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { FamilyProvider, useFamily } from '@/lib/family';
 import { I18nProvider } from '@/lib/i18n';
+import { registerForPush } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -19,12 +20,19 @@ function RootNavigator() {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
+  const userId = session?.user.id;
+  const hasFamily = !!current;
+  useEffect(() => {
+    if (userId && hasFamily) registerForPush(userId).catch((e) => console.warn('push', e));
+  }, [userId, hasFamily]);
+
   if (!ready) return null;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="child-login" />
       </Stack.Protected>
       <Stack.Protected guard={!!session && !current}>
         <Stack.Screen name="onboarding" />

@@ -19,6 +19,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck Edge Functions
+        working-directory: supabase/functions
+        run: deno check */index.ts
       - name: Build admin
         run: pnpm --filter @family/admin build
       - name: Build web verzie appky

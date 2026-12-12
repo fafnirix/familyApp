@@ -469,6 +469,56 @@ describe('notifikácie pre rodinu', () => {
   });
 });
 
+describe('obrázky', () => {
+  const path = (name: string) => `${familyId}/${name}`;
+
+  it('člen rodiny nahrá a vidí obrázok svojej rodiny, cudzí nie', async () => {
+    await asUser(db, dieta, (tx) =>
+      tx.query(`insert into storage.objects (bucket_id, name) values ('attachments', $1)`, [path('miško.jpg')]),
+    );
+    const seen = await asUser(db, otec, async (tx) => (await tx.query(`select name from storage.objects`)).rows);
+    expect(seen).toEqual([{ name: path('miško.jpg') }]);
+    const stranger = await asUser(db, cudzi, async (tx) => (await tx.query(`select name from storage.objects`)).rows);
+    expect(stranger).toHaveLength(0);
+    await fails(
+      asUser(db, cudzi, (tx) => tx.query(`insert into storage.objects (bucket_id, name) values ('attachments', $1)`, [path('x.jpg')])),
+    );
+    await fails(
+      asUser(db, dieta, (tx) => tx.query(`insert into storage.objects (bucket_id, name) values ('attachments', 'nie-uuid/x.jpg')`)),
+    );
+  });
+
+  it('dieťa nezmaže cudzí obrázok, svoj áno; dospelý zmaže hocijaký', async () => {
+    await asUser(db, mama, (tx) =>
+      tx.query(`insert into storage.objects (bucket_id, name) values ('attachments', $1)`, [path('mama.jpg')]),
+    );
+    const childOther = await asUser(db, dieta, (tx) => tx.query(`delete from storage.objects where name = $1`, [path('mama.jpg')]));
+    expect(childOther.affectedRows ?? 0).toBe(0);
+    const childOwn = await asUser(db, dieta, (tx) => tx.query(`delete from storage.objects where name = $1`, [path('miško.jpg')]));
+    expect(childOwn.affectedRows).toBe(1);
+    const adult = await asUser(db, otec, (tx) => tx.query(`delete from storage.objects where name = $1`, [path('mama.jpg')]));
+    expect(adult.affectedRows).toBe(1);
+  });
+
+  it('odkaz, úloha aj položka majú obrázok len z priečinka vlastnej rodiny', async () => {
+    await asUser(db, mama, (tx) =>
+      tx.query(`insert into public.messages (family_id, body, image_path) values ($1, 'Foto', $2)`, [familyId, path('a.jpg')]),
+    );
+    await asUser(db, mama, (tx) =>
+      tx.query(`insert into public.tasks (family_id, title, image_path) values ($1, 'Opraviť toto', $2)`, [familyId, path('b.jpg')]),
+    );
+    await fails(
+      asUser(db, mama, (tx) =>
+        tx.query(`insert into public.messages (family_id, body, image_path) values ($1, 'Cudzie', $2)`, [familyId, `${crypto.randomUUID()}/c.jpg`]),
+      ),
+    );
+    await asUser(db, mama, async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(`select id from public.shopping_items where family_id = $1 limit 1`, [familyId]);
+      await tx.query(`update public.shopping_items set image_path = $2 where id = $1`, [rows[0]!.id, path('d.jpg')]);
+    });
+  });
+});
+
 describe('prepojenie kalendára', () => {
   it('tajomstvo (token, ICS odkaz) nie je čitateľné z klienta', async () => {
     await db.query(

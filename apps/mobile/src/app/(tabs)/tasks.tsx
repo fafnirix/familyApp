@@ -12,11 +12,13 @@ import {
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
+import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
+import { removeImage, uploadImage, type PickedImage } from '@/lib/images';
 import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 import { useMembers } from '@/lib/members';
@@ -70,6 +72,9 @@ function TaskEditor({
   const [due, setDue] = useState<DueChoice | 'keep'>(task.due_at ? 'keep' : 'none');
   const [needsApproval, setNeedsApproval] = useState(task.needs_approval);
   const [color, setColor] = useState<NoteColor>(task.color ?? 'yellow');
+  const [image, setImage] = useState<PickedImage | null>(null);
+  const [dropImage, setDropImage] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const assigneeRole = members.find((m) => m.profile_id === assignee)?.role;
 
@@ -87,12 +92,24 @@ function TaskEditor({
       return;
     }
     const { assignee_id, needs_approval, ...basic } = parsed.data;
-    const { error } = await supabase
-      .from('tasks')
-      .update(full ? { ...basic, assignee_id, needs_approval } : basic)
-      .eq('id', task.id);
-    setError(error?.message ?? null);
-    if (!error) onDone();
+    setBusy(true);
+    try {
+      // Nový obrázok nahradí starý; "Odstrániť obrázok" ho zmaže.
+      const image_path = image ? await uploadImage(task.family_id, image) : dropImage ? null : task.image_path;
+      const { error } = await supabase
+        .from('tasks')
+        .update(full ? { ...basic, assignee_id, needs_approval, image_path } : { ...basic, image_path })
+        .eq('id', task.id);
+      setError(error?.message ?? null);
+      if (!error) {
+        if (image_path !== task.image_path) await removeImage(task.image_path);
+        onDone();
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -100,6 +117,13 @@ function TaskEditor({
       <Field value={title} onChangeText={setTitle} placeholder={t('tasks.placeholder')} />
       <Field value={notes} onChangeText={setNotes} placeholder={t('tasks.notesPlaceholder')} multiline />
       <ColorPicker value={color} onChange={setColor} />
+      {task.image_path && !dropImage && !image && <Attachment path={task.image_path} height={120} />}
+      <Row wrap>
+        <ImageChooser value={image} onChange={setImage} hasExisting={!!task.image_path && !dropImage} />
+        {task.image_path && !dropImage && (
+          <Button variant="quiet" label={t('common.removeImage')} onPress={() => setDropImage(true)} />
+        )}
+      </Row>
       {full && (
         <Row wrap>
           <Button variant={assignee === null ? 'primary' : 'quiet'} label={t('tasks.unassigned')} onPress={() => setAssignee(null)} />
@@ -134,7 +158,7 @@ function TaskEditor({
       )}
       <ErrorText text={error} />
       <Row>
-        <Button label={t('tasks.save')} onPress={save} disabled={!title.trim()} />
+        <Button label={busy ? t('common.uploading') : t('tasks.save')} onPress={save} disabled={!title.trim() || busy} />
         <Button variant="quiet" label={t('tasks.cancel')} onPress={onDone} />
       </Row>
     </>
@@ -151,6 +175,8 @@ export default function TasksScreen() {
   const [due, setDue] = useState<DueChoice>('none');
   const [needsApproval, setNeedsApproval] = useState(false);
   const [color, setColor] = useState<NoteColor>(randomNoteColor);
+  const [image, setImage] = useState<PickedImage | null>(null);
+  const [busy, setBusy] = useState(false);
   const members = useMembers(family.id).rows.filter((m) => m.status === 'active');
   const canAssignOthers = can(role, 'task.create.any');
   const assigneeRole = members.find((m) => m.profile_id === assignee)?.role;
@@ -175,13 +201,22 @@ export default function TasksScreen() {
       needs_approval: canAssignOthers && assigneeRole === 'child' && needsApproval,
       color,
     });
-    if (!parsed.success) return;
-    const { error } = await supabase.from('tasks').insert({ family_id: family.id, ...parsed.data });
-    setError(error?.message ?? null);
-    if (!error) {
-      setTitle('');
-      setDue('none');
-      setColor(randomNoteColor());
+    if (!parsed.success || busy) return;
+    setBusy(true);
+    try {
+      const image_path = image ? await uploadImage(family.id, image) : null;
+      const { error } = await supabase.from('tasks').insert({ family_id: family.id, ...parsed.data, image_path });
+      setError(error?.message ?? null);
+      if (!error) {
+        setTitle('');
+        setDue('none');
+        setColor(randomNoteColor());
+        setImage(null);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
     refresh();
   }
@@ -193,7 +228,9 @@ export default function TasksScreen() {
   }
 
   async function remove(task: TaskRow) {
-    setError(await deleteById('tasks', task.id, t('common.notAllowed')));
+    const err = await deleteById('tasks', task.id, t('common.notAllowed'));
+    setError(err);
+    if (!err) await removeImage(task.image_path);
     refresh();
   }
 
@@ -202,7 +239,7 @@ export default function TasksScreen() {
       {(can(role, 'task.create.any') || can(role, 'task.create.self')) && (
         <Row>
           <Field placeholder={t('tasks.placeholder')} value={title} onChangeText={setTitle} onSubmitEditing={add} />
-          <Button label={t('common.add')} onPress={add} disabled={!title.trim()} />
+          <Button label={busy ? t('common.uploading') : t('common.add')} onPress={add} disabled={!title.trim() || busy} />
         </Row>
       )}
       {canAssignOthers && (
@@ -225,6 +262,7 @@ export default function TasksScreen() {
         ))}
       </Row>
       <ColorPicker value={color} onChange={setColor} />
+      <ImageChooser value={image} onChange={setImage} />
       {canAssignOthers && assigneeRole === 'child' && (
         <Button
           variant={needsApproval ? 'primary' : 'quiet'}
@@ -265,6 +303,7 @@ export default function TasksScreen() {
           <Card key={task.id} color={palette.bg}>
             <Text style={[styles.title, task.status !== 'open' && styles.done]}>{task.title}</Text>
             {task.notes ? <Text style={styles.notes}>{task.notes}</Text> : null}
+            <Attachment path={task.image_path} />
             <Text style={styles.meta}>{meta.join(' · ')}</Text>
             <Row wrap>
               {editable && task.status === 'open' && (

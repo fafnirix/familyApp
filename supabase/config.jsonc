@@ -184,11 +184,16 @@
 
   // Funkcie volané bez prihláseného používateľa overujú prístup samy
   // (podpísaný OAuth stav, jednorazový kód, hlavička x-cron-secret).
+  // Spoločná import mapa (npm balíky) pre všetky funkcie.
   "functions": {
-    "google-oauth-callback": { "verify_jwt": false },
-    "redeem-child-code": { "verify_jwt": false },
-    "calendar-sync": { "verify_jwt": false },
-    "notify": { "verify_jwt": false }
+    "create-child": { "verify_jwt": true, "import_map": "./functions/deno.json" },
+    "child-login-code": { "verify_jwt": true, "import_map": "./functions/deno.json" },
+    "calendar-ics-add": { "verify_jwt": true, "import_map": "./functions/deno.json" },
+    "google-oauth-start": { "verify_jwt": true, "import_map": "./functions/deno.json" },
+    "google-oauth-callback": { "verify_jwt": false, "import_map": "./functions/deno.json" },
+    "redeem-child-code": { "verify_jwt": false, "import_map": "./functions/deno.json" },
+    "calendar-sync": { "verify_jwt": false, "import_map": "./functions/deno.json" },
+    "notify": { "verify_jwt": false, "import_map": "./functions/deno.json" }
   },
 
   "auth": {

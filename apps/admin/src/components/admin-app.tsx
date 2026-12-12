@@ -13,7 +13,7 @@ import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { setLocale, useI18n } from "@/lib/i18n";
-import { getSupabase } from "@/lib/supabase";
+import { configError, getSupabase } from "@/lib/supabase";
 
 type Membership = { role: FamilyRole; family: Family };
 type MemberRow = {
@@ -60,6 +60,7 @@ export function AdminApp() {
           )}
         </div>
       </header>
+      {configError && <p className="rounded-lg border border-red-500 p-3 text-sm text-red-600">{configError}</p>}
       {session === undefined ? null : session ? <Dashboard userId={session.user.id} /> : <SignIn />}
     </main>
   );

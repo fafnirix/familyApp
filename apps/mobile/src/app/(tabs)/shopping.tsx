@@ -16,6 +16,7 @@ import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/co
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
+import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
 
@@ -80,8 +81,23 @@ export default function ShoppingScreen() {
   }
 
   async function remove(i: ItemRow) {
-    const { error } = await supabase.from('shopping_items').delete().eq('id', i.id);
-    setError(error?.message ?? null);
+    setError(await deleteById('shopping_items', i.id, t('common.notAllowed')));
+    items.refresh();
+  }
+
+  async function archiveList() {
+    if (!list) return;
+    const { data, error } = await supabase.from('shopping_lists').update({ archived: true }).eq('id', list.id).select('id');
+    setError(error?.message ?? (data?.length ? null : t('common.notAllowed')));
+    setSelectedId(null);
+    lists.refresh();
+  }
+
+  async function removeList() {
+    if (!list) return;
+    setError(await deleteById('shopping_lists', list.id, t('common.notAllowed')));
+    setSelectedId(null);
+    lists.refresh();
     items.refresh();
   }
 
@@ -126,6 +142,9 @@ export default function ShoppingScreen() {
         !lists.loading && <Empty text={t('shopping.noList')} />
       )}
       <ErrorText text={error ?? lists.error ?? items.error ?? reactions.error} />
+      {list && visible.length > 0 && visible.every((i) => i.checked) && (
+        <ThemedText type="smallBold">{t('shopping.allBought')}</ThemedText>
+      )}
       {visible.map((i) => (
         <Card key={i.id} accent={palette.accent}>
           <ThemedText
@@ -158,6 +177,12 @@ export default function ShoppingScreen() {
           />
         </Card>
       ))}
+      {list && can(role, 'shopping.list.manage') && (
+        <Row wrap>
+          <Button color={palette.accent} label={t('shopping.completeList')} onPress={archiveList} />
+          <Button variant="quiet" label={t('shopping.deleteList')} onPress={removeList} />
+        </Row>
+      )}
     </Screen>
   );
 }

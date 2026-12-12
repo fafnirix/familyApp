@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useI18n } from '@/lib/i18n';
+import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 
 import { Button, ErrorText, Field, Row } from './ui';
@@ -70,8 +71,7 @@ export function Reactions({
   }
 
   async function remove(r: ReactionRow) {
-    const { error } = await supabase.from('reactions').delete().eq('id', r.id);
-    setError(error?.message ?? null);
+    setError(await deleteById('reactions', r.id, t('common.notAllowed')));
     onChanged();
   }
 

@@ -4,27 +4,49 @@ export type OutboxRow = {
   id: number;
   family_id: string;
   recipient_ids: string[];
-  kind: 'message' | 'task_assigned' | 'task_done' | 'member_pending';
+  kind: 'message' | 'task_assigned' | 'task_done' | 'member_pending' | 'task_new' | 'shopping_item';
   payload: Record<string, string | null>;
 };
 
-type Texts = Record<OutboxRow['kind'], (p: OutboxRow['payload']) => { title: string; body: string }>;
+/** `forMe`: príjemca je adresát odkazu. */
+type Texts = Record<OutboxRow['kind'], (p: OutboxRow['payload'], forMe: boolean) => { title: string; body: string }>;
 
 const TEXTS: Record<'sk' | 'de' | 'en', Texts> = {
   sk: {
-    message: (p) => ({ title: `Nový odkaz od ${p.author ?? 'člena rodiny'}`, body: p.body ?? '' }),
+    message: (p, forMe) => ({
+      title: forMe
+        ? `Odkaz pre teba od ${p.author ?? 'člena rodiny'}`
+        : `Nový odkaz od ${p.author ?? 'člena rodiny'}${p.recipient ? ` pre ${p.recipient}` : ''}`,
+      body: p.body ?? '',
+    }),
+    task_new: (p) => ({ title: 'Nová úloha', body: `${p.title}${p.by ? ` (od ${p.by})` : ''}` }),
+    shopping_item: (p) => ({ title: `Kúpiť: ${p.name ?? ''}`, body: `${p.list ?? 'Nákup'}${p.by ? ` · pridal(a) ${p.by}` : ''}` }),
     task_assigned: (p) => ({ title: 'Nová úloha pre teba', body: `${p.title}${p.by ? ` (od ${p.by})` : ''}` }),
     task_done: (p) => ({ title: 'Úloha čaká na schválenie', body: `${p.by ?? 'Dieťa'}: ${p.title}` }),
     member_pending: (p) => ({ title: 'Nový člen čaká na schválenie', body: p.name ?? '' }),
   },
   de: {
-    message: (p) => ({ title: `Neue Nachricht von ${p.author ?? 'einem Familienmitglied'}`, body: p.body ?? '' }),
+    message: (p, forMe) => ({
+      title: forMe
+        ? `Nachricht für dich von ${p.author ?? 'einem Familienmitglied'}`
+        : `Neue Nachricht von ${p.author ?? 'einem Familienmitglied'}${p.recipient ? ` für ${p.recipient}` : ''}`,
+      body: p.body ?? '',
+    }),
+    task_new: (p) => ({ title: 'Neue Aufgabe', body: `${p.title}${p.by ? ` (von ${p.by})` : ''}` }),
+    shopping_item: (p) => ({ title: `Kaufen: ${p.name ?? ''}`, body: `${p.list ?? 'Einkauf'}${p.by ? ` · von ${p.by}` : ''}` }),
     task_assigned: (p) => ({ title: 'Neue Aufgabe für dich', body: `${p.title}${p.by ? ` (von ${p.by})` : ''}` }),
     task_done: (p) => ({ title: 'Aufgabe wartet auf Bestätigung', body: `${p.by ?? 'Kind'}: ${p.title}` }),
     member_pending: (p) => ({ title: 'Neues Mitglied wartet auf Bestätigung', body: p.name ?? '' }),
   },
   en: {
-    message: (p) => ({ title: `New note from ${p.author ?? 'a family member'}`, body: p.body ?? '' }),
+    message: (p, forMe) => ({
+      title: forMe
+        ? `Note for you from ${p.author ?? 'a family member'}`
+        : `New note from ${p.author ?? 'a family member'}${p.recipient ? ` for ${p.recipient}` : ''}`,
+      body: p.body ?? '',
+    }),
+    task_new: (p) => ({ title: 'New task', body: `${p.title}${p.by ? ` (from ${p.by})` : ''}` }),
+    shopping_item: (p) => ({ title: `Buy: ${p.name ?? ''}`, body: `${p.list ?? 'Shopping'}${p.by ? ` · added by ${p.by}` : ''}` }),
     task_assigned: (p) => ({ title: 'New task for you', body: `${p.title}${p.by ? ` (from ${p.by})` : ''}` }),
     task_done: (p) => ({ title: 'Task waiting for approval', body: `${p.by ?? 'Child'}: ${p.title}` }),
     member_pending: (p) => ({ title: 'New member waiting for approval', body: p.name ?? '' }),
@@ -42,7 +64,7 @@ export function buildMessages(
     .filter((t) => row.recipient_ids.includes(t.profile_id))
     .map((t) => {
       const lang = (t.locale ?? 'sk') in TEXTS ? (t.locale as 'sk' | 'de' | 'en') : 'sk';
-      const { title, body } = TEXTS[lang][row.kind](row.payload);
+      const { title, body } = TEXTS[lang][row.kind](row.payload, row.payload.recipient_id === t.profile_id);
       return { to: t.expo_token, title, body, data: { kind: row.kind, ...row.payload }, sound: 'default' as const };
     });
 }

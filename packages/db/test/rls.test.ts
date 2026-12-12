@@ -359,6 +359,41 @@ describe('úlohy', () => {
     const res = await asUser(db, dieta, (tx) => tx.query(`update public.tasks set status = 'done' where id = $1`, [taskId]));
     expect(res.affectedRows).toBe(0);
   });
+
+  it('dospelý upraví názov, poznámku, termín aj priradenie', async () => {
+    const taskId = await asUser(db, mama, async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(
+        `insert into public.tasks (family_id, title, assignee_id) values ($1, 'Kúpiť darček', $2) returning id`,
+        [familyId, mama],
+      );
+      return rows[0]!.id;
+    });
+    const res = await asUser(db, otec, (tx) =>
+      tx.query(
+        `update public.tasks set title = 'Kúpiť darček babke', notes = 'do 50 €', due_at = now(), assignee_id = $2 where id = $1`,
+        [taskId, otec],
+      ),
+    );
+    expect(res.affectedRows).toBe(1);
+    const { rows } = await db.query<{ title: string; assignee_id: string }>(`select title, assignee_id from public.tasks where id = $1`, [taskId]);
+    expect(rows[0]).toEqual({ title: 'Kúpiť darček babke', assignee_id: otec });
+  });
+
+  it('dieťa upraví vlastnú úlohu, ale nepriradí ju inému a nepridá schvaľovanie', async () => {
+    const taskId = await asUser(db, dieta, async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(
+        `insert into public.tasks (family_id, title, assignee_id) values ($1, 'Nacvičiť básničku', $2) returning id`,
+        [familyId, dieta],
+      );
+      return rows[0]!.id;
+    });
+    const ok = await asUser(db, dieta, (tx) =>
+      tx.query(`update public.tasks set title = 'Nacvičiť básničku na besiedku', notes = 'strana 12', due_at = now() where id = $1`, [taskId]),
+    );
+    expect(ok.affectedRows).toBe(1);
+    await fails(asUser(db, dieta, (tx) => tx.query(`update public.tasks set assignee_id = $2 where id = $1`, [taskId, otec])));
+    await fails(asUser(db, dieta, (tx) => tx.query(`update public.tasks set needs_approval = true where id = $1`, [taskId])));
+  });
 });
 
 describe('prepojenie kalendára', () => {

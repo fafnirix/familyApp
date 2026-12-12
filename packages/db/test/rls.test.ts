@@ -229,6 +229,97 @@ describe('nákupný zoznam', () => {
   });
 });
 
+describe('reakcie, farby a kúpené', () => {
+  let messageId: string;
+  let itemId: string;
+
+  beforeAll(async () => {
+    messageId = await asUser(db, otec, async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(
+        `insert into public.messages (family_id, body, color) values ($1, 'Kto ide do obchodu?', 'pink') returning id`,
+        [familyId],
+      );
+      return rows[0]!.id;
+    });
+    itemId = await asUser(db, mama, async (tx) => {
+      const { rows: l } = await tx.query<{ id: string }>(
+        `insert into public.shopping_lists (family_id, name, color) values ($1, 'Drogéria', 'green') returning id`,
+        [familyId],
+      );
+      const { rows } = await tx.query<{ id: string }>(
+        `insert into public.shopping_items (list_id, name) values ($1, 'Mydlo') returning id`,
+        [l[0]!.id],
+      );
+      return rows[0]!.id;
+    });
+  });
+
+  it('odkaz a zoznam si pamätajú farbu, neznáma farba neprejde', async () => {
+    const { rows } = await db.query<{ color: string }>(`select color from public.messages where id = $1`, [messageId]);
+    expect(rows[0]?.color).toBe('pink');
+    await fails(
+      asUser(db, otec, (tx) => tx.query(`insert into public.messages (family_id, body, color) values ($1, 'x', 'black')`, [familyId])),
+    );
+  });
+
+  it('dieťa reaguje emoji aj textom, family_id sa doplní samo', async () => {
+    const rows = await asUser(db, dieta, async (tx) => {
+      await tx.query(`insert into public.reactions (message_id, emoji) values ($1, '👍')`, [messageId]);
+      await tx.query(`insert into public.reactions (item_id, body) values ($1, 'Aké mydlo?')`, [itemId]);
+      return (await tx.query<{ family_id: string }>(`select family_id from public.reactions`)).rows;
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.family_id === familyId)).toBe(true);
+  });
+
+  it('to isté emoji nejde pridať dvakrát a reakcia musí mať práve jeden cieľ', async () => {
+    await fails(asUser(db, dieta, (tx) => tx.query(`insert into public.reactions (message_id, emoji) values ($1, '👍')`, [messageId])));
+    await fails(
+      asUser(db, dieta, (tx) =>
+        tx.query(`insert into public.reactions (message_id, item_id, emoji) values ($1, $2, '🎉')`, [messageId, itemId]),
+      ),
+    );
+  });
+
+  it('cudzí reakcie nevidí ani nepridá', async () => {
+    const seen = await asUser(db, cudzi, async (tx) => (await tx.query(`select * from public.reactions`)).rows.length);
+    expect(seen).toBe(0);
+    await fails(asUser(db, cudzi, (tx) => tx.query(`insert into public.reactions (message_id, emoji) values ($1, '😈')`, [messageId])));
+  });
+
+  it('dieťa nezmaže cudziu reakciu, dospelý áno', async () => {
+    await asUser(db, mama, (tx) => tx.query(`insert into public.reactions (message_id, emoji) values ($1, '❤️')`, [messageId]));
+    const deleted = await asUser(db, dieta, (tx) =>
+      tx.query(`delete from public.reactions where author_id <> $1`, [dieta]),
+    );
+    expect(deleted.affectedRows ?? 0).toBe(0);
+    const byAdult = await asUser(db, otec, (tx) => tx.query(`delete from public.reactions where body is not null`));
+    expect(byAdult.affectedRows).toBe(1);
+  });
+
+  it('kúpené zapíše kto a kedy, podvrhnúť to nejde a odškrtnutie to zmaže', async () => {
+    await asUser(db, otec, (tx) =>
+      tx.query(`update public.shopping_items set checked = true, checked_by = $2 where id = $1`, [itemId, mama]),
+    );
+    type Bought = { checked_by: string | null; checked_at: string | null };
+    let { rows } = await db.query<Bought>(`select checked_by, checked_at from public.shopping_items where id = $1`, [itemId]);
+    expect(rows[0]?.checked_by).toBe(otec);
+    expect(rows[0]?.checked_at).not.toBeNull();
+    await asUser(db, dieta, (tx) => tx.query(`update public.shopping_items set checked_by = $2 where id = $1`, [itemId, dieta]));
+    ({ rows } = await db.query<Bought>(`select checked_by, checked_at from public.shopping_items where id = $1`, [itemId]));
+    expect(rows[0]?.checked_by).toBe(otec);
+    await asUser(db, mama, (tx) => tx.query(`update public.shopping_items set checked = false where id = $1`, [itemId]));
+    ({ rows } = await db.query<Bought>(`select checked_by, checked_at from public.shopping_items where id = $1`, [itemId]));
+    expect(rows[0]).toEqual({ checked_by: null, checked_at: null });
+  });
+
+  it('zmazaním odkazu zmiznú aj jeho reakcie', async () => {
+    await asUser(db, otec, (tx) => tx.query(`delete from public.messages where id = $1`, [messageId]));
+    const { rows } = await db.query(`select * from public.reactions where message_id = $1`, [messageId]);
+    expect(rows).toHaveLength(0);
+  });
+});
+
 describe('úlohy', () => {
   it('dieťa vytvorí úlohu len sebe', async () => {
     await asUser(db, dieta, (tx) =>

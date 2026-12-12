@@ -50,6 +50,7 @@ export interface Message {
   author_id: UUID;
   body: string;
   pinned: boolean;
+  color: NoteColor;
   expires_at: string | null;
   created_at: string;
 }
@@ -59,6 +60,7 @@ export interface ShoppingList {
   family_id: UUID;
   name: string;
   archived: boolean;
+  color: NoteColor;
   created_at: string;
 }
 
@@ -71,6 +73,7 @@ export interface ShoppingItem {
   category: string | null;
   checked: boolean;
   checked_by: UUID | null;
+  checked_at: string | null;
   added_by: UUID;
   created_at: string;
 }
@@ -111,3 +114,36 @@ export interface CalendarEvent {
   ends_at: string;
   all_day: boolean;
 }
+
+/** Farby lístočkov na nástenke a nákupných zoznamov (rovnaké kľúče ako CHECK v databáze). */
+export const NOTE_COLORS = ['yellow', 'pink', 'green', 'blue', 'orange', 'purple'] as const;
+export type NoteColor = (typeof NOTE_COLORS)[number];
+
+/** Pozadie lístočka a výraznejší odtieň (okraj, vybraný zoznam). Text na lístočku je vždy tmavý. */
+export const NOTE_PALETTE: Record<NoteColor, { bg: string; accent: string }> = {
+  yellow: { bg: '#FFF4A3', accent: '#E0B800' },
+  pink: { bg: '#FFD1E3', accent: '#E0457B' },
+  green: { bg: '#C9F2C7', accent: '#2E9E44' },
+  blue: { bg: '#CDE7FF', accent: '#208AEF' },
+  orange: { bg: '#FFDDB8', accent: '#E8770E' },
+  purple: { bg: '#E3D5FF', accent: '#7C4DDB' },
+};
+export const NOTE_TEXT = '#1B1B1F';
+
+export function randomNoteColor(): NoteColor {
+  return NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)]!;
+}
+
+/** Reakcia na odkaz alebo položku nákupu: buď emoji, alebo krátky text. */
+export interface Reaction {
+  id: UUID;
+  family_id: UUID;
+  message_id: UUID | null;
+  item_id: UUID | null;
+  author_id: UUID;
+  emoji: string | null;
+  body: string | null;
+  created_at: string;
+}
+
+export const QUICK_EMOJI = ['👍', '❤️', '😂', '😮', '🙏', '✅', '❓'] as const;

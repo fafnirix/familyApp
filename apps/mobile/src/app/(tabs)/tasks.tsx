@@ -38,7 +38,7 @@ export default function TasksScreen() {
   const canAssignOthers = can(role, 'task.create.any');
   const assigneeRole = members.find((m) => m.profile_id === assignee)?.role;
   const [error, setError] = useState<string | null>(null);
-  const { rows, error: loadError, loading } = useLiveQuery<TaskRow>('tasks', family.id, () =>
+  const { rows, error: loadError, loading, refresh } = useLiveQuery<TaskRow>('tasks', family.id, () =>
     supabase
       .from('tasks')
       .select('*, assignee:profiles!tasks_assignee_id_fkey(display_name)')
@@ -63,11 +63,13 @@ export default function TasksScreen() {
       setTitle('');
       setDue('none');
     }
+    refresh();
   }
 
   async function setStatus(task: TaskRow, status: Task['status']) {
     const { error } = await supabase.from('tasks').update({ status }).eq('id', task.id);
     setError(error?.message ?? null);
+    refresh();
   }
 
   return (

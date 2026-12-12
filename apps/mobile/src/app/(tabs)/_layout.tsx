@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import type { ColorValue } from 'react-native';
+import { Platform, type ColorValue } from 'react-native';
 
 import { useI18n } from '@/lib/i18n';
 
@@ -13,7 +13,13 @@ function tabIcon(name: SymbolViewProps['name']) {
 export default function TabsLayout() {
   const { t } = useI18n();
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: '#208AEF' }}>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: '#208AEF',
+        // Na webe je panel hore (ako menu stránky), na telefóne zostáva dole pod palcom.
+        tabBarPosition: Platform.OS === 'web' ? 'top' : 'bottom',
+      }}>
       <Tabs.Screen
         name="index"
         options={{ title: t('tabs.board'), tabBarIcon: tabIcon({ ios: 'note.text', android: 'sticky_note_2', web: 'sticky_note_2' }) }}

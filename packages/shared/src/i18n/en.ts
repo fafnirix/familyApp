@@ -52,6 +52,7 @@ const en: Messages = {
   'tasks.status.done': 'Done',
   'tasks.status.approved': 'Approved',
   'tasks.unassigned': 'unassigned',
+  'tasks.assignTo': 'Assign to:',
   'tasks.due': 'due {date}',
   'tasks.needsApproval': 'needs approval',
   'tasks.markDone': 'Done',

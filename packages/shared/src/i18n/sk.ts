@@ -51,6 +51,7 @@ const sk = {
   'tasks.status.done': 'Hotové',
   'tasks.status.approved': 'Schválené',
   'tasks.unassigned': 'nepriradené',
+  'tasks.assignTo': 'Pre koho:',
   'tasks.due': 'do {date}',
   'tasks.needsApproval': 'treba schválenie',
   'tasks.markDone': 'Hotovo',

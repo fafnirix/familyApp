@@ -178,7 +178,8 @@ export default function TasksScreen() {
         </Row>
       )}
       {canAssignOthers && (
-        <Row>
+        <Row wrap>
+          <ThemedText type="smallBold">{t('tasks.assignTo')}</ThemedText>
           <Button variant={assignee === null ? 'primary' : 'quiet'} label={t('tasks.unassigned')} onPress={() => setAssignee(null)} />
           {members.map((m) => (
             <Button

@@ -52,6 +52,7 @@ const de: Messages = {
   'tasks.status.done': 'Erledigt',
   'tasks.status.approved': 'Bestätigt',
   'tasks.unassigned': 'nicht zugewiesen',
+  'tasks.assignTo': 'Für wen:',
   'tasks.due': 'bis {date}',
   'tasks.needsApproval': 'Bestätigung nötig',
   'tasks.markDone': 'Erledigt',

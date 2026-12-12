@@ -40,14 +40,20 @@ export function Button({
   onPress,
   disabled,
   variant = 'primary',
+  color,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: 'primary' | 'quiet';
+  variant?: 'primary' | 'quiet' | 'onNote';
+  /** Vlastná farba pozadia (napr. farba nákupného zoznamu). */
+  color?: string;
 }) {
   const theme = useTheme();
   const primary = variant === 'primary';
+  const onNote = variant === 'onNote';
+  const bg = color ?? (primary ? '#208AEF' : onNote ? 'rgba(0,0,0,0.08)' : theme.backgroundElement);
+  const fg = color || primary ? '#ffffff' : onNote ? '#1B1B1F' : theme.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,18 +61,25 @@ export function Button({
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: primary ? '#208AEF' : theme.backgroundElement, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
+        { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
       ]}>
-      <ThemedText type="smallBold" style={{ color: primary ? '#ffffff' : theme.text }}>
+      <ThemedText type="smallBold" style={{ color: fg }}>
         {label}
       </ThemedText>
     </Pressable>
   );
 }
 
-export function Card({ children, onPress }: PropsWithChildren<{ onPress?: () => void }>) {
+export function Card({
+  children,
+  onPress,
+  color,
+  accent,
+}: PropsWithChildren<{ onPress?: () => void; color?: string; accent?: string }>) {
   const body = (
-    <ThemedView type="backgroundElement" style={styles.card}>
+    <ThemedView
+      type="backgroundElement"
+      style={[styles.card, color && { backgroundColor: color }, accent && { borderLeftWidth: 6, borderLeftColor: accent }]}>
       {children}
     </ThemedView>
   );
@@ -79,8 +92,21 @@ export function Card({ children, onPress }: PropsWithChildren<{ onPress?: () => 
   );
 }
 
-export function Row({ children }: PropsWithChildren) {
-  return <View style={styles.row}>{children}</View>;
+export function Row({ children, wrap }: PropsWithChildren<{ wrap?: boolean }>) {
+  return <View style={[styles.row, wrap && { flexWrap: 'wrap' }]}>{children}</View>;
+}
+
+/** Kruh na výber farby. */
+export function Swatch({ color, selected, onPress, label }: { color: string; selected: boolean; onPress: () => void; label: string }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.swatch, { backgroundColor: color, borderColor: selected ? '#1B1B1F' : 'transparent' }]}
+    />
+  );
 }
 
 export function Empty({ text }: { text: string }) {
@@ -114,5 +140,6 @@ const styles = StyleSheet.create({
   button: { borderRadius: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, alignItems: 'center' },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  swatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 3 },
   empty: { textAlign: 'center', paddingVertical: Spacing.four },
 });

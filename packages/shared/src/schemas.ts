@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { FAMILY_ROLES } from './types';
+import { FAMILY_ROLES, NOTE_COLORS } from './types';
 
 const trimmed = (max: number) => z.string().trim().min(1, 'Nesmie byť prázdne').max(max);
 
@@ -14,6 +14,7 @@ export const createFamilySchema = z.object({
 export const messageInputSchema = z.object({
   body: trimmed(2000),
   pinned: z.boolean().default(false),
+  color: z.enum(NOTE_COLORS).default('yellow'),
   expires_at: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
@@ -48,3 +49,9 @@ export type MessageInput = z.infer<typeof messageInputSchema>;
 export type ShoppingItemInput = z.infer<typeof shoppingItemInputSchema>;
 export type TaskInput = z.infer<typeof taskInputSchema>;
 export type ChildAccountInput = z.infer<typeof childAccountSchema>;
+
+export const reactionInputSchema = z.union([
+  z.object({ emoji: z.string().min(1).max(16) }),
+  z.object({ body: trimmed(500) }),
+]);
+export type ReactionInput = z.infer<typeof reactionInputSchema>;

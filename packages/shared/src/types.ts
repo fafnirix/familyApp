@@ -53,6 +53,8 @@ export interface Message {
   color: NoteColor;
   /** Adresát odkazu (zvýraznený); null = pre všetkých. */
   recipient_id: UUID | null;
+  /** Cesta k obrázku v buckete attachments (<family_id>/<súbor>). */
+  image_path: string | null;
   expires_at: string | null;
   created_at: string;
 }
@@ -76,6 +78,7 @@ export interface ShoppingItem {
   checked: boolean;
   checked_by: UUID | null;
   checked_at: string | null;
+  image_path: string | null;
   added_by: UUID;
   created_at: string;
 }
@@ -93,6 +96,7 @@ export interface Task {
   created_by: UUID;
   created_at: string;
   color: NoteColor;
+  image_path: string | null;
 }
 
 export const CALENDAR_PROVIDERS = ['google', 'ics', 'microsoft', 'caldav'] as const;

@@ -10,12 +10,14 @@ import {
 } from '@family/shared';
 import { useState } from 'react';
 
+import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
 import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
+import { pickImage, removeImage, uploadImage, type PickedImage } from '@/lib/images';
 import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
@@ -31,6 +33,8 @@ export default function ShoppingScreen() {
   const [newList, setNewList] = useState('');
   const [newColor, setNewColor] = useState<NoteColor>(randomNoteColor);
   const [error, setError] = useState<string | null>(null);
+  const [image, setImage] = useState<PickedImage | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const lists = useLiveQuery<ShoppingList>('shopping_lists', family.id, () =>
     supabase.from('shopping_lists').select('*').eq('family_id', family.id).eq('archived', false).order('created_at'),
@@ -52,10 +56,21 @@ export default function ShoppingScreen() {
 
   async function addItem() {
     const parsed = shoppingItemInputSchema.safeParse({ name });
-    if (!parsed.success || !list) return;
-    const { error } = await supabase.from('shopping_items').insert({ list_id: list.id, name: parsed.data.name });
-    setError(error?.message ?? null);
-    if (!error) setName('');
+    if (!parsed.success || !list || busy) return;
+    setBusy(true);
+    try {
+      const image_path = image ? await uploadImage(family.id, image) : null;
+      const { error } = await supabase.from('shopping_items').insert({ list_id: list.id, name: parsed.data.name, image_path });
+      setError(error?.message ?? null);
+      if (!error) {
+        setName('');
+        setImage(null);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
     items.refresh();
   }
 
@@ -80,8 +95,28 @@ export default function ShoppingScreen() {
     items.refresh();
   }
 
+  /** Pridá alebo vymení obrázok pri existujúcej položke (napr. fotka konkrétneho výrobku). */
+  async function attach(i: ItemRow) {
+    const img = await pickImage();
+    if (!img) return;
+    setBusy(true);
+    try {
+      const image_path = await uploadImage(family.id, img);
+      const { error } = await supabase.from('shopping_items').update({ image_path }).eq('id', i.id);
+      setError(error?.message ?? null);
+      if (!error) await removeImage(i.image_path);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+    items.refresh();
+  }
+
   async function remove(i: ItemRow) {
-    setError(await deleteById('shopping_items', i.id, t('common.notAllowed')));
+    const err = await deleteById('shopping_items', i.id, t('common.notAllowed'));
+    setError(err);
+    if (!err) await removeImage(i.image_path);
     items.refresh();
   }
 
@@ -136,10 +171,18 @@ export default function ShoppingScreen() {
       {list ? (
         <Row>
           <Field placeholder={t('shopping.itemPlaceholder')} value={name} onChangeText={setName} onSubmitEditing={addItem} />
-          <Button color={palette.accent} label={t('common.add')} onPress={addItem} disabled={!name.trim()} />
+          <Button
+            color={palette.accent}
+            label={busy ? t('common.uploading') : t('common.add')}
+            onPress={addItem}
+            disabled={!name.trim() || busy}
+          />
         </Row>
       ) : (
         !lists.loading && <Empty text={t('shopping.noList')} />
+      )}
+      {list && (
+        <ImageChooser value={image} onChange={setImage} />
       )}
       <ErrorText text={error ?? lists.error ?? items.error ?? reactions.error} />
       {list && visible.length > 0 && visible.every((i) => i.checked) && (
@@ -159,6 +202,7 @@ export default function ShoppingScreen() {
               {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
             </ThemedText>
           )}
+          <Attachment path={i.image_path} height={140} />
           <Row wrap>
             <Button
               variant={i.checked ? 'quiet' : 'primary'}
@@ -166,6 +210,7 @@ export default function ShoppingScreen() {
               label={i.checked ? t('shopping.undoBought') : t('shopping.markBought')}
               onPress={() => toggle(i)}
             />
+            <Button variant="quiet" label={i.image_path ? t('common.changeImage') : t('common.image')} onPress={() => attach(i)} />
             {canDelete(i) && <Button variant="quiet" label={t('common.delete')} onPress={() => remove(i)} />}
           </Row>
           <Reactions

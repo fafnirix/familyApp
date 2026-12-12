@@ -43,7 +43,14 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fotky slúžia na pridanie obrázka k odkazu, úlohe alebo nákupu.",
+          "cameraPermission": "Kamera slúži na odfotenie obrázka k odkazu, úlohe alebo nákupu."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

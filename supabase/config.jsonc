@@ -157,16 +157,7 @@
 
     // Store analytical data in S3 for running ETL jobs over Iceberg Catalog
     // This feature is only available on the hosted platform.
-    // Funkcie volané bez prihláseného používateľa overujú prístup samy
-  // (podpísaný OAuth stav, jednorazový kód, hlavička x-cron-secret).
-  "functions": {
-    "google-oauth-callback": { "verify_jwt": false },
-    "redeem-child-code": { "verify_jwt": false },
-    "calendar-sync": { "verify_jwt": false },
-    "notify": { "verify_jwt": false }
-  },
-
-  "analytics": {
+    "analytics": {
       "enabled": false,
       "max_namespaces": 5,
       "max_tables": 10,
@@ -189,6 +180,15 @@
       //   "documents-openai": {}
       // },
     }
+  },
+
+  // Funkcie volané bez prihláseného používateľa overujú prístup samy
+  // (podpísaný OAuth stav, jednorazový kód, hlavička x-cron-secret).
+  "functions": {
+    "google-oauth-callback": { "verify_jwt": false },
+    "redeem-child-code": { "verify_jwt": false },
+    "calendar-sync": { "verify_jwt": false },
+    "notify": { "verify_jwt": false }
   },
 
   "auth": {

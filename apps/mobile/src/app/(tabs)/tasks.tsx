@@ -1,11 +1,23 @@
-import { can, isAdult, taskInputSchema, type Task } from '@family/shared';
+import {
+  can,
+  isAdult,
+  NOTE_COLORS,
+  NOTE_PALETTE,
+  NOTE_TEXT,
+  randomNoteColor,
+  taskInputSchema,
+  type NoteColor,
+  type Task,
+} from '@family/shared';
 import { useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
+import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 import { useMembers } from '@/lib/members';
 import { useLiveQuery } from '@/lib/use-live-query';
@@ -23,6 +35,17 @@ function dueDate(choice: DueChoice): string | null {
   if (choice === 'week') d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
   d.setHours(23, 59, 0, 0);
   return d.toISOString();
+}
+
+function ColorPicker({ value, onChange }: { value: NoteColor; onChange: (c: NoteColor) => void }) {
+  const { t } = useI18n();
+  return (
+    <Row wrap>
+      {NOTE_COLORS.map((c) => (
+        <Swatch key={c} color={NOTE_PALETTE[c].bg} selected={c === value} onPress={() => onChange(c)} label={`${t('board.color')} ${c}`} />
+      ))}
+    </Row>
+  );
 }
 
 type Member = ReturnType<typeof useMembers>['rows'][number];
@@ -46,6 +69,7 @@ function TaskEditor({
   const [assignee, setAssignee] = useState<string | null>(task.assignee_id);
   const [due, setDue] = useState<DueChoice | 'keep'>(task.due_at ? 'keep' : 'none');
   const [needsApproval, setNeedsApproval] = useState(task.needs_approval);
+  const [color, setColor] = useState<NoteColor>(task.color ?? 'yellow');
   const [error, setError] = useState<string | null>(null);
   const assigneeRole = members.find((m) => m.profile_id === assignee)?.role;
 
@@ -56,6 +80,7 @@ function TaskEditor({
       assignee_id: assignee,
       due_at: due === 'keep' ? task.due_at : dueDate(due),
       needs_approval: assigneeRole === 'child' && needsApproval,
+      color,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? null);
@@ -74,6 +99,7 @@ function TaskEditor({
     <>
       <Field value={title} onChangeText={setTitle} placeholder={t('tasks.placeholder')} />
       <Field value={notes} onChangeText={setNotes} placeholder={t('tasks.notesPlaceholder')} multiline />
+      <ColorPicker value={color} onChange={setColor} />
       {full && (
         <Row wrap>
           <Button variant={assignee === null ? 'primary' : 'quiet'} label={t('tasks.unassigned')} onPress={() => setAssignee(null)} />
@@ -124,6 +150,7 @@ export default function TasksScreen() {
   const [assignee, setAssignee] = useState<string | null>(me);
   const [due, setDue] = useState<DueChoice>('none');
   const [needsApproval, setNeedsApproval] = useState(false);
+  const [color, setColor] = useState<NoteColor>(randomNoteColor);
   const members = useMembers(family.id).rows.filter((m) => m.status === 'active');
   const canAssignOthers = can(role, 'task.create.any');
   const assigneeRole = members.find((m) => m.profile_id === assignee)?.role;
@@ -146,6 +173,7 @@ export default function TasksScreen() {
       assignee_id: canAssignOthers ? assignee : me,
       due_at: dueDate(due),
       needs_approval: canAssignOthers && assigneeRole === 'child' && needsApproval,
+      color,
     });
     if (!parsed.success) return;
     const { error } = await supabase.from('tasks').insert({ family_id: family.id, ...parsed.data });
@@ -153,6 +181,7 @@ export default function TasksScreen() {
     if (!error) {
       setTitle('');
       setDue('none');
+      setColor(randomNoteColor());
     }
     refresh();
   }
@@ -164,8 +193,7 @@ export default function TasksScreen() {
   }
 
   async function remove(task: TaskRow) {
-    const { error } = await supabase.from('tasks').delete().eq('id', task.id);
-    setError(error?.message ?? null);
+    setError(await deleteById('tasks', task.id, t('common.notAllowed')));
     refresh();
   }
 
@@ -191,11 +219,12 @@ export default function TasksScreen() {
           ))}
         </Row>
       )}
-      <Row>
+      <Row wrap>
         {DUE_CHOICES.map((c) => (
           <Button key={c} variant={due === c ? 'primary' : 'quiet'} label={t(`tasks.dueChoice.${c}`)} onPress={() => setDue(c)} />
         ))}
       </Row>
+      <ColorPicker value={color} onChange={setColor} />
       {canAssignOthers && assigneeRole === 'child' && (
         <Button
           variant={needsApproval ? 'primary' : 'quiet'}
@@ -231,27 +260,24 @@ export default function TasksScreen() {
             </Card>
           );
         }
+        const palette = NOTE_PALETTE[task.color] ?? NOTE_PALETTE.yellow;
         return (
-          <Card key={task.id}>
-            <ThemedText style={task.status !== 'open' ? { textDecorationLine: 'line-through' } : undefined}>{task.title}</ThemedText>
-            {task.notes ? (
-              <ThemedText type="small">{task.notes}</ThemedText>
-            ) : null}
-            <ThemedText type="small" themeColor="textSecondary">
-              {meta.join(' · ')}
-            </ThemedText>
+          <Card key={task.id} color={palette.bg}>
+            <Text style={[styles.title, task.status !== 'open' && styles.done]}>{task.title}</Text>
+            {task.notes ? <Text style={styles.notes}>{task.notes}</Text> : null}
+            <Text style={styles.meta}>{meta.join(' · ')}</Text>
             <Row wrap>
               {editable && task.status === 'open' && (
-                <Button variant="quiet" label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
+                <Button variant="onNote" label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
               )}
               {editable && task.status === 'done' && (
-                <Button variant="quiet" label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
+                <Button variant="onNote" label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
               )}
               {can(role, 'task.approve') && task.status === 'done' && task.needs_approval && (
-                <Button variant="quiet" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
+                <Button variant="onNote" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
               )}
-              {canEdit && <Button variant="quiet" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
-              {canEdit && <Button variant="quiet" label={t('common.delete')} onPress={() => remove(task)} />}
+              {canEdit && <Button variant="onNote" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
+              {canEdit && <Button variant="onNote" label={t('common.delete')} onPress={() => remove(task)} />}
             </Row>
           </Card>
         );
@@ -259,3 +285,10 @@ export default function TasksScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  title: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24, fontWeight: 600 },
+  done: { textDecorationLine: 'line-through', opacity: 0.6 },
+  notes: { color: NOTE_TEXT, fontSize: 15, lineHeight: 21 },
+  meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
+});

@@ -15,6 +15,7 @@ export const messageInputSchema = z.object({
   body: trimmed(2000),
   pinned: z.boolean().default(false),
   color: z.enum(NOTE_COLORS).default('yellow'),
+  recipient_id: z.uuid().nullable().default(null),
   expires_at: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
@@ -30,6 +31,7 @@ export const taskInputSchema = z.object({
   assignee_id: z.uuid().nullable().default(null),
   due_at: z.iso.datetime({ offset: true }).nullable().default(null),
   needs_approval: z.boolean().default(false),
+  color: z.enum(NOTE_COLORS).default('yellow'),
 });
 
 /** Detský účet: prezývka a 4 až 6-miestny PIN, bez e-mailu. */

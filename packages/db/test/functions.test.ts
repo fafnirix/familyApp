@@ -170,4 +170,26 @@ describe('Google a push', async () => {
       ['T2', 'Nová úloha pre teba', 'Upratať (od Mama)'],
     ]);
   });
+
+  it('adresát odkazu dostane "pre teba", ostatní vidia komu je odkaz; nákup a nová úloha majú vlastný text', () => {
+    const tokens = [
+      { profile_id: 'p1', expo_token: 'T1', locale: 'sk' },
+      { profile_id: 'p2', expo_token: 'T2', locale: 'en' },
+    ];
+    const msg = buildMessages(
+      { id: 2, family_id: 'f', recipient_ids: ['p1', 'p2'], kind: 'message', payload: { author: 'Otec', body: 'Volala babka', recipient_id: 'p1', recipient: 'Mama' } },
+      tokens,
+    );
+    expect(msg.map((m) => m.title)).toEqual(['Odkaz pre teba od Otec', 'New note from Otec for Mama']);
+    const shop = buildMessages(
+      { id: 3, family_id: 'f', recipient_ids: ['p1'], kind: 'shopping_item', payload: { name: 'Mlieko', list: 'Potraviny', by: 'Miško' } },
+      tokens,
+    );
+    expect(shop.map((m) => [m.title, m.body])).toEqual([['Kúpiť: Mlieko', 'Potraviny · pridal(a) Miško']]);
+    const task = buildMessages(
+      { id: 4, family_id: 'f', recipient_ids: ['p2'], kind: 'task_new', payload: { title: 'Vyniesť smeti', by: 'Otec' } },
+      tokens,
+    );
+    expect(task.map((m) => m.title)).toEqual(['New task']);
+  });
 });

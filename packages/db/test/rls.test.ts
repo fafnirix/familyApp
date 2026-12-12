@@ -229,6 +229,38 @@ describe('nákupný zoznam', () => {
   });
 });
 
+describe('adresát odkazu a farba úlohy', () => {
+  it('odkaz pre konkrétneho člena vidí celá rodina', async () => {
+    await asUser(db, mama, (tx) =>
+      tx.query(`insert into public.messages (family_id, body, recipient_id) values ($1, 'Miško, nezabudni na desiatu', $2)`, [familyId, dieta]),
+    );
+    const seen = await asUser(db, otec, async (tx) =>
+      (await tx.query<{ recipient_id: string }>(`select recipient_id from public.messages where body like 'Miško%'`)).rows,
+    );
+    expect(seen).toEqual([{ recipient_id: dieta }]);
+  });
+
+  it('adresát mimo rodiny neprejde, predvolene je odkaz pre všetkých', async () => {
+    await fails(
+      asUser(db, mama, (tx) =>
+        tx.query(`insert into public.messages (family_id, body, recipient_id) values ($1, 'x', $2)`, [familyId, cudzi]),
+      ),
+    );
+    const { rows } = await asUser(db, otec, (tx) =>
+      tx.query<{ recipient_id: string | null }>(`insert into public.messages (family_id, body) values ($1, 'Pre všetkých') returning recipient_id`, [familyId]),
+    );
+    expect(rows[0]?.recipient_id).toBeNull();
+  });
+
+  it('úloha si pamätá farbu, neznáma farba neprejde', async () => {
+    const { rows } = await asUser(db, mama, (tx) =>
+      tx.query<{ color: string }>(`insert into public.tasks (family_id, title, color) values ($1, 'Vysávať', 'green') returning color`, [familyId]),
+    );
+    expect(rows[0]?.color).toBe('green');
+    await fails(asUser(db, mama, (tx) => tx.query(`insert into public.tasks (family_id, title, color) values ($1, 'x', 'gold')`, [familyId])));
+  });
+});
+
 describe('reakcie, farby a kúpené', () => {
   let messageId: string;
   let itemId: string;
@@ -393,6 +425,47 @@ describe('úlohy', () => {
     expect(ok.affectedRows).toBe(1);
     await fails(asUser(db, dieta, (tx) => tx.query(`update public.tasks set assignee_id = $2 where id = $1`, [taskId, otec])));
     await fails(asUser(db, dieta, (tx) => tx.query(`update public.tasks set needs_approval = true where id = $1`, [taskId])));
+  });
+});
+
+describe('notifikácie pre rodinu', () => {
+  type Row = { kind: string; recipient_ids: string[]; payload: Record<string, string | null> };
+  const last = async (kind: string) =>
+    (await db.query<Row>(`select kind, recipient_ids, payload from public.notification_outbox where kind = $1 order by id desc limit 1`, [kind]))
+      .rows[0];
+
+  it('nová položka na nákup upozorní všetkých okrem toho, kto ju pridal', async () => {
+    await asUser(db, dieta, async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(`select id from public.shopping_lists where family_id = $1 limit 1`, [familyId]);
+      await tx.query(`insert into public.shopping_items (list_id, name) values ($1, 'Čokoláda')`, [rows[0]!.id]);
+    });
+    const n = await last('shopping_item');
+    expect(n?.payload.name).toBe('Čokoláda');
+    expect(n?.payload.by).toBe('Miško');
+    expect([...n!.recipient_ids].sort()).toEqual([mama, otec].sort());
+  });
+
+  it('nepridelená úloha upozorní ostatných, pridelená len adresáta', async () => {
+    await asUser(db, otec, (tx) => tx.query(`insert into public.tasks (family_id, title) values ($1, 'Vyniesť smeti')`, [familyId]));
+    const n = await last('task_new');
+    expect(n?.payload.title).toBe('Vyniesť smeti');
+    expect([...n!.recipient_ids].sort()).toEqual([mama, dieta].sort());
+    await asUser(db, otec, (tx) =>
+      tx.query(`insert into public.tasks (family_id, title, assignee_id) values ($1, 'Vyvenčiť psa', $2)`, [familyId, dieta]),
+    );
+    const a = await last('task_assigned');
+    expect(a?.recipient_ids).toEqual([dieta]);
+    expect((await last('task_new'))?.payload.title).toBe('Vyniesť smeti');
+  });
+
+  it('odkaz pre adresáta nesie jeho meno v notifikácii', async () => {
+    await asUser(db, otec, (tx) =>
+      tx.query(`insert into public.messages (family_id, body, recipient_id) values ($1, 'Volala babka', $2)`, [familyId, mama]),
+    );
+    const n = await last('message');
+    expect(n?.payload.recipient_id).toBe(mama);
+    expect(n?.payload.recipient).toBe('Mama');
+    expect([...n!.recipient_ids].sort()).toEqual([mama, dieta].sort());
   });
 });
 

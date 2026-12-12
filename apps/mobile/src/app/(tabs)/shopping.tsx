@@ -16,6 +16,7 @@ import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/co
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
+import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
 
@@ -80,8 +81,7 @@ export default function ShoppingScreen() {
   }
 
   async function remove(i: ItemRow) {
-    const { error } = await supabase.from('shopping_items').delete().eq('id', i.id);
-    setError(error?.message ?? null);
+    setError(await deleteById('shopping_items', i.id, t('common.notAllowed')));
     items.refresh();
   }
 

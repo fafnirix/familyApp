@@ -3,6 +3,7 @@ import type { Messages } from './sk';
 const en: Messages = {
   'common.add': 'Add',
   'common.delete': 'Delete',
+  'common.notAllowed': 'You can\'t do this, or the item no longer exists.',
   'common.signOut': 'Sign out',
   'common.familyMember': 'Family member',
   'tabs.board': 'Board',
@@ -41,6 +42,10 @@ const en: Messages = {
   'board.replyPlaceholder': 'Reply or question',
   'board.send': 'Send',
   'board.color': 'Colour',
+  'board.to': 'To:',
+  'board.everyone': 'Everyone',
+  'board.forYou': 'For you',
+  'board.forName': 'For {name}',
   'shopping.bought': 'Bought',
   'shopping.boughtBy': 'Bought by {name}',
   'shopping.markBought': 'Bought',

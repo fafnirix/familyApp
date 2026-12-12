@@ -3,6 +3,7 @@ import type { Messages } from './sk';
 const de: Messages = {
   'common.add': 'Hinzufügen',
   'common.delete': 'Löschen',
+  'common.notAllowed': 'Dazu fehlt dir die Berechtigung, oder der Eintrag existiert nicht mehr.',
   'common.signOut': 'Abmelden',
   'common.familyMember': 'Familienmitglied',
   'tabs.board': 'Pinnwand',
@@ -41,6 +42,10 @@ const de: Messages = {
   'board.replyPlaceholder': 'Antwort oder Frage',
   'board.send': 'Senden',
   'board.color': 'Farbe',
+  'board.to': 'An:',
+  'board.everyone': 'Alle',
+  'board.forYou': 'Für dich',
+  'board.forName': 'Für {name}',
   'shopping.bought': 'Gekauft',
   'shopping.boughtBy': 'Gekauft von {name}',
   'shopping.markBought': 'Gekauft',

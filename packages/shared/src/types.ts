@@ -51,6 +51,8 @@ export interface Message {
   body: string;
   pinned: boolean;
   color: NoteColor;
+  /** Adresát odkazu (zvýraznený); null = pre všetkých. */
+  recipient_id: UUID | null;
   expires_at: string | null;
   created_at: string;
 }
@@ -90,6 +92,7 @@ export interface Task {
   needs_approval: boolean;
   created_by: UUID;
   created_at: string;
+  color: NoteColor;
 }
 
 export const CALENDAR_PROVIDERS = ['google', 'ics', 'microsoft', 'caldav'] as const;

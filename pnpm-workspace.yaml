@@ -1,0 +1,10 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Expo odporúča hoisted inštaláciu, kým všetky natívne knižnice nepodporujú izolované závislosti.
+nodeLinker: hoisted
+
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver

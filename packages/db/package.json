@@ -1,0 +1,17 @@
+{
+  "name": "@family/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Testy databázovej schémy a RLS pravidiel nad PGlite (Postgres vo WebAssembly), bez Dockeru.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^22.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

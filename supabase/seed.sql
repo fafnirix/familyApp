@@ -1,0 +1,1 @@
+-- Seed pre lokálny vývoj. Používateľov vytvor cez appku (registrácia), rodinu cez onboarding.

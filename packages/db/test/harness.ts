@@ -26,9 +26,9 @@ const SUPABASE_STUB = `
   $$;
   grant usage on schema public, auth, extensions to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  -- Prísny režim ako projekt bez "Automatically expose new tables and functions":
+  -- žiadne automatické práva, ani EXECUTE pre PUBLIC. Migrácie musia všetko udeliť samy.
+  alter default privileges in schema public revoke execute on functions from public;
 `;
 
 export async function createDb(): Promise<PGlite> {

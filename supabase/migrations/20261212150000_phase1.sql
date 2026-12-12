@@ -254,3 +254,11 @@ grant select, insert, update, delete on
 to authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
+
+-- Funkcie používané v RLS pravidlách a RPC (projekt bez automatického sprístupnenia).
+grant execute on function
+  public.my_role(uuid), public.is_member(uuid), public.is_adult(uuid), public.is_admin(uuid),
+  public.shares_family(uuid), public.has_membership(uuid),
+  public.create_family(text, text), public.accept_invitation(text)
+to authenticated;
+grant execute on all functions in schema public to service_role;

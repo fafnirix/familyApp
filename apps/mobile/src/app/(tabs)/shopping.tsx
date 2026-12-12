@@ -85,6 +85,22 @@ export default function ShoppingScreen() {
     items.refresh();
   }
 
+  async function archiveList() {
+    if (!list) return;
+    const { data, error } = await supabase.from('shopping_lists').update({ archived: true }).eq('id', list.id).select('id');
+    setError(error?.message ?? (data?.length ? null : t('common.notAllowed')));
+    setSelectedId(null);
+    lists.refresh();
+  }
+
+  async function removeList() {
+    if (!list) return;
+    setError(await deleteById('shopping_lists', list.id, t('common.notAllowed')));
+    setSelectedId(null);
+    lists.refresh();
+    items.refresh();
+  }
+
   const visible = items.rows.filter((i) => i.list_id === list?.id);
   const canDelete = (i: ItemRow) => can(role, 'shopping.list.manage') || i.added_by === session?.user.id;
 
@@ -126,6 +142,9 @@ export default function ShoppingScreen() {
         !lists.loading && <Empty text={t('shopping.noList')} />
       )}
       <ErrorText text={error ?? lists.error ?? items.error ?? reactions.error} />
+      {list && visible.length > 0 && visible.every((i) => i.checked) && (
+        <ThemedText type="smallBold">{t('shopping.allBought')}</ThemedText>
+      )}
       {visible.map((i) => (
         <Card key={i.id} accent={palette.accent}>
           <ThemedText
@@ -158,6 +177,12 @@ export default function ShoppingScreen() {
           />
         </Card>
       ))}
+      {list && can(role, 'shopping.list.manage') && (
+        <Row wrap>
+          <Button color={palette.accent} label={t('shopping.completeList')} onPress={archiveList} />
+          <Button variant="quiet" label={t('shopping.deleteList')} onPress={removeList} />
+        </Row>
+      )}
     </Screen>
   );
 }

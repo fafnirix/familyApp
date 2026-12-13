@@ -55,6 +55,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "fafnirix",
+    "extra": {
+      "eas": {
+        "projectId": "3e661fd3-91ae-4396-bb77-9b9798ab715c"
+      }
     }
   }
 }

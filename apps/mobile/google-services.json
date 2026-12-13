@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "308409439223",
+    "project_id": "family-d2194",
+    "storage_bucket": "family-d2194.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:308409439223:android:efd7b2c138fd007b9314f2",
+        "android_client_info": {
+          "package_name": "app.family.rodina"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkR089CKYlm40ap5jpR54W2lxAJPnLJ0Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -9,8 +9,9 @@ import {
   type NoteColor,
 } from '@family/shared';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Attachment, ImageChooser } from '@/components/images';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
@@ -25,7 +26,7 @@ import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
 
 type MessageRow = Message & {
-  author: { display_name: string } | null;
+  author: { display_name: string; avatar_emoji: string | null; avatar_color: string | null } | null;
   recipient: { display_name: string } | null;
 };
 
@@ -45,7 +46,7 @@ export default function BoardScreen() {
   const messages = useLiveQuery<MessageRow>('messages', family.id, () =>
     supabase
       .from('messages')
-      .select('*, author:profiles!messages_author_id_fkey(display_name), recipient:profiles!messages_recipient_id_fkey(display_name)')
+      .select('*, author:profiles!messages_author_id_fkey(display_name, avatar_emoji, avatar_color), recipient:profiles!messages_recipient_id_fkey(display_name)')
       .eq('family_id', family.id)
       .order('created_at', { ascending: false })
       .limit(100)
@@ -125,9 +126,12 @@ export default function BoardScreen() {
                 {forMe ? t('board.forYou') : t('board.forName', { name: m.recipient?.display_name ?? t('common.familyMember') })}
               </Text>
             )}
-            <Text style={styles.meta}>
-              {m.author?.display_name ?? t('common.familyMember')} · {new Date(m.created_at).toLocaleString(intl)}
-            </Text>
+            <View style={styles.author}>
+              <Avatar profile={m.author} size={26} />
+              <Text style={[styles.meta, { flex: 1 }]}>
+                {m.author?.display_name ?? t('common.familyMember')} · {new Date(m.created_at).toLocaleString(intl)}
+              </Text>
+            </View>
             <Text style={styles.body}>{m.body}</Text>
             <Attachment path={m.image_path} />
             <Reactions
@@ -153,6 +157,7 @@ export default function BoardScreen() {
 const styles = StyleSheet.create({
   to: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, fontSize: 13, fontWeight: 700 },
   toMe: { fontSize: 14 },
+  author: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
   body: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24 },
 });

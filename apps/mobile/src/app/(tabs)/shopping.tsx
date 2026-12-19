@@ -14,7 +14,7 @@ import { StyleSheet, View } from 'react-native';
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
-import { Button, Card, Empty, ErrorText, Field, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, DONE_TEXT, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -201,13 +201,12 @@ export default function ShoppingScreen() {
               <View style={styles.line}>
                 <IconButton
                   icon="✓"
-                  color={ICON_COLORS.ok}
-                  active={i.checked}
+                  color={i.checked ? ICON_COLORS.done : ICON_COLORS.ok}
                   label={i.checked ? t('shopping.undoBought') : t('shopping.markBought')}
                   onPress={() => toggle(i)}
                 />
                 <View style={styles.grow}>
-                  <ThemedText themeColor={i.checked ? 'textSecondary' : 'text'} style={i.checked ? styles.bought : undefined}>
+                  <ThemedText style={i.checked ? DONE_TEXT : undefined}>
                     {i.name}
                     {i.quantity ? ` (${i.quantity})` : ''}
                   </ThemedText>
@@ -244,5 +243,4 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   grow: { flex: 1 },
   // Kúpená položka: obyčajné (nie tučné) písmo, prečiarknuté.
-  bought: { fontWeight: 400, textDecorationLine: 'line-through' },
 });

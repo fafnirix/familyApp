@@ -110,7 +110,16 @@ export function IconButton({
   );
 }
 
-export const ICON_COLORS = { ok: '#1E8E3E', danger: '#D93025' } as const;
+export const ICON_COLORS = { ok: '#1E8E3E', danger: '#D93025', done: '#8E8E93' } as const;
+
+/** Vybavená položka (kúpené, hotová úloha): sivá, bežné písmo, dvojité preškrtnutie (Android vie len jednoduché). */
+export const DONE_TEXT = {
+  color: '#7A7A80',
+  fontWeight: 400,
+  textDecorationLine: 'line-through',
+  textDecorationStyle: 'double',
+  textDecorationColor: '#7A7A80',
+} as const;
 
 export function Card({
   children,

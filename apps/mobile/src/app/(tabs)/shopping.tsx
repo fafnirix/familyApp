@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -192,8 +192,8 @@ export default function ShoppingScreen() {
         <Card key={i.id} accent={palette.accent}>
           <ThemedText
             themeColor={i.checked ? 'textSecondary' : 'text'}
-            style={i.checked ? { textDecorationLine: 'line-through' } : undefined}>
-            {i.checked ? '✅' : '🛒'} {i.name}
+            style={i.checked ? { textDecorationLine: 'line-through', fontWeight: 400 } : undefined}>
+            {i.name}
             {i.quantity ? ` (${i.quantity})` : ''}
           </ThemedText>
           {i.checked && (
@@ -203,22 +203,25 @@ export default function ShoppingScreen() {
             </ThemedText>
           )}
           <Attachment path={i.image_path} height={140} />
-          <Row wrap>
-            <Button
-              variant={i.checked ? 'quiet' : 'primary'}
-              color={i.checked ? undefined : palette.accent}
-              label={i.checked ? t('shopping.undoBought') : t('shopping.markBought')}
-              onPress={() => toggle(i)}
-            />
-            <Button variant="quiet" label={i.image_path ? t('common.changeImage') : t('common.image')} onPress={() => attach(i)} />
-            {canDelete(i) && <Button variant="quiet" label={t('common.delete')} onPress={() => remove(i)} />}
-          </Row>
           <Reactions
             target={{ item_id: i.id }}
             rows={reactions.rows.filter((r) => r.item_id === i.id)}
             userId={session?.user.id}
             canModerate={can(role, 'message.moderate')}
             onChanged={reactions.refresh}
+            actions={
+              <>
+                <IconButton
+                  icon="✓"
+                  color={ICON_COLORS.ok}
+                  active={i.checked}
+                  label={i.checked ? t('shopping.undoBought') : t('shopping.markBought')}
+                  onPress={() => toggle(i)}
+                />
+                <IconButton icon="🖼️" label={i.image_path ? t('common.changeImage') : t('common.image')} onPress={() => attach(i)} disabled={busy} />
+                {canDelete(i) && <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(i)} />}
+              </>
+            }
           />
         </Card>
       ))}

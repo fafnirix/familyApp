@@ -14,7 +14,7 @@ import { StyleSheet, Text } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -121,7 +121,7 @@ function TaskEditor({
       <Row wrap>
         <ImageChooser value={image} onChange={setImage} hasExisting={!!task.image_path && !dropImage} />
         {task.image_path && !dropImage && (
-          <Button variant="quiet" label={t('common.removeImage')} onPress={() => setDropImage(true)} />
+          <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.removeImage')} onPress={() => setDropImage(true)} />
         )}
       </Row>
       {full && (
@@ -307,16 +307,16 @@ export default function TasksScreen() {
             <Text style={styles.meta}>{meta.join(' · ')}</Text>
             <Row wrap>
               {editable && task.status === 'open' && (
-                <Button variant="onNote" label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
+                <IconButton icon="✓" color={ICON_COLORS.ok} label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
               )}
               {editable && task.status === 'done' && (
-                <Button variant="onNote" label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
+                <IconButton icon="✓" color={ICON_COLORS.ok} active label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
               )}
               {can(role, 'task.approve') && task.status === 'done' && task.needs_approval && (
-                <Button variant="onNote" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
+                <IconButton icon="👍" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
               )}
-              {canEdit && <Button variant="onNote" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
-              {canEdit && <Button variant="onNote" label={t('common.delete')} onPress={() => remove(task)} />}
+              {canEdit && <IconButton icon="✏️" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
+              {canEdit && <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(task)} />}
             </Row>
           </Card>
         );
@@ -327,7 +327,7 @@ export default function TasksScreen() {
 
 const styles = StyleSheet.create({
   title: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24, fontWeight: 600 },
-  done: { textDecorationLine: 'line-through', opacity: 0.6 },
+  done: { textDecorationLine: 'line-through', opacity: 0.6, fontWeight: 400 },
   notes: { color: NOTE_TEXT, fontSize: 15, lineHeight: 21 },
   meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
 });

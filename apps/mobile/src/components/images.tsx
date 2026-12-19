@@ -4,7 +4,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '@/lib/i18n';
 import { pickImage, useImageUrl, type PickedImage } from '@/lib/images';
 
-import { Button } from './ui';
+import { IconButton } from './ui';
 
 /** Obrázok uložený pri položke; ťuknutím sa otvorí v plnej veľkosti. */
 export function Attachment({ path, height = 180 }: { path: string | null | undefined; height?: number }) {
@@ -21,19 +21,18 @@ export function Attachment({ path, height = 180 }: { path: string | null | undef
 export function ImageChooser({
   value,
   onChange,
-  variant = 'quiet',
   hasExisting = false,
 }: {
   value: PickedImage | null;
   onChange: (img: PickedImage | null) => void;
-  variant?: 'quiet' | 'onNote';
   hasExisting?: boolean;
 }) {
   const { t } = useI18n();
   return (
     <View style={styles.row}>
-      <Button
-        variant={variant}
+      <IconButton
+        icon="🖼️"
+        active={!!value}
         label={value || hasExisting ? t('common.changeImage') : t('common.image')}
         onPress={() => pickImage().then((img) => img && onChange(img))}
       />

@@ -103,14 +103,25 @@ export function IconButton({
       hitSlop={6}
       style={({ pressed }) => [
         styles.icon,
-        { backgroundColor: active ? 'rgba(30,142,62,0.15)' : 'rgba(127,127,127,0.12)', opacity: disabled ? 0.4 : pressed ? 0.6 : 1 },
+        { backgroundColor: active ? 'rgba(127,127,127,0.22)' : 'rgba(127,127,127,0.12)', opacity: disabled ? 0.4 : pressed ? 0.6 : 1 },
       ]}>
       <Text style={[styles.iconText, color ? { color } : undefined]}>{icon}</Text>
     </Pressable>
   );
 }
 
-export const ICON_COLORS = { ok: '#1E8E3E', danger: '#D93025' } as const;
+export const ICON_COLORS = { ok: '#1E8E3E', danger: '#D93025', muted: '#9AA0A6' } as const;
+
+/**
+ * Vybavená položka (kúpené / splnené): sivé, obyčajné písmo, dvojito prečiarknuté.
+ * Dvojitú čiaru vie web a iOS; Android ju kreslí jednoducho.
+ */
+export const DONE_TEXT = {
+  color: '#8A8F98',
+  fontWeight: 400,
+  textDecorationLine: 'line-through',
+  textDecorationStyle: 'double',
+} as const;
 
 export function Card({
   children,

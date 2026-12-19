@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 
-import { Button, ErrorText, Field, Row } from './ui';
+import { Button, ErrorText, Field, IconButton, Row } from './ui';
 
 export type ReactionRow = Reaction & { author: { display_name: string } | null };
 
@@ -33,6 +33,8 @@ export function Reactions({
   canModerate,
   onChanged,
   onNote = false,
+  open: openProp,
+  onOpenChange,
 }: {
   target: { message_id: string } | { item_id: string };
   rows: ReactionRow[];
@@ -41,9 +43,18 @@ export function Reactions({
   onChanged: () => void;
   /** Na farebnom lístočku: tmavý text a polopriehľadné tlačidlá. */
   onNote?: boolean;
+  /**
+   * Ovládané zvonku: rodič má vlastnú ikonku 💬 v riadku akcií a tu sa zobrazia len reakcie
+   * a po otvorení výber emoji s poľom na odpoveď.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (next: boolean) => (controlled ? onOpenChange?.(next) : setOpenState(next));
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -98,6 +109,7 @@ export function Reactions({
           )}
         </View>
       ))}
+      {(!controlled || emojis.size > 0) && (
       <Row wrap>
         {[...emojis.entries()].map(([emoji, e]) => (
           <Pressable
@@ -111,8 +123,9 @@ export function Reactions({
             </Text>
           </Pressable>
         ))}
-        <Button variant={onNote ? 'onNote' : 'quiet'} label={t('board.react')} onPress={() => setOpen((o) => !o)} />
+        {!controlled && <IconButton icon="💬" label={t('board.react')} active={open} onPress={() => setOpen(!open)} />}
       </Row>
+      )}
       {open && (
         <View style={styles.wrap}>
           <Row wrap>

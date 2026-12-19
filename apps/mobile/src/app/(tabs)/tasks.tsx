@@ -10,11 +10,11 @@ import {
   type Task,
 } from '@family/shared';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, IconButton, IconColors, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -301,23 +301,28 @@ export default function TasksScreen() {
         const palette = NOTE_PALETTE[task.color] ?? NOTE_PALETTE.yellow;
         return (
           <Card key={task.id} color={palette.bg}>
-            <Text style={[styles.title, task.status !== 'open' && styles.done]}>{task.title}</Text>
+            <View style={styles.line}>
+              {editable && task.status !== 'approved' ? (
+                <IconButton
+                  icon="✓"
+                  color={IconColors.done}
+                  active={task.status === 'done'}
+                  label={task.status === 'open' ? t('tasks.markDone') : t('tasks.reopen')}
+                  onPress={() => setStatus(task, task.status === 'open' ? 'done' : 'open')}
+                />
+              ) : task.status !== 'open' ? (
+                <IconButton icon="✓" color={IconColors.done} active label={t(`tasks.status.${task.status}`)} onPress={() => {}} disabled />
+              ) : null}
+              <Text style={[styles.title, styles.grow, task.status !== 'open' && styles.done]}>{task.title}</Text>
+              {can(role, 'task.approve') && task.status === 'done' && task.needs_approval && (
+                <IconButton icon="👍" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
+              )}
+              {canEdit && <IconButton icon="✏️" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
+              {canEdit && <IconButton icon="✕" color={IconColors.delete} label={t('common.delete')} onPress={() => remove(task)} />}
+            </View>
             {task.notes ? <Text style={styles.notes}>{task.notes}</Text> : null}
             <Attachment path={task.image_path} />
             <Text style={styles.meta}>{meta.join(' · ')}</Text>
-            <Row wrap>
-              {editable && task.status === 'open' && (
-                <Button variant="onNote" label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
-              )}
-              {editable && task.status === 'done' && (
-                <Button variant="onNote" label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
-              )}
-              {can(role, 'task.approve') && task.status === 'done' && task.needs_approval && (
-                <Button variant="onNote" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
-              )}
-              {canEdit && <Button variant="onNote" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
-              {canEdit && <Button variant="onNote" label={t('common.delete')} onPress={() => remove(task)} />}
-            </Row>
           </Card>
         );
       })}
@@ -327,7 +332,10 @@ export default function TasksScreen() {
 
 const styles = StyleSheet.create({
   title: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24, fontWeight: 600 },
-  done: { textDecorationLine: 'line-through', opacity: 0.6 },
+  // Splnená úloha: obyčajné (nie tučné) písmo, prečiarknuté.
+  done: { textDecorationLine: 'line-through', fontWeight: 400, opacity: 0.6 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  grow: { flex: 1, paddingHorizontal: 4 },
   notes: { color: NOTE_TEXT, fontSize: 15, lineHeight: 21 },
   meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
 });

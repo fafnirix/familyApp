@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -66,6 +66,51 @@ export function Button({
       <ThemedText type="smallBold" style={{ color: fg }}>
         {label}
       </ThemedText>
+    </Pressable>
+  );
+}
+
+/** Farby ikoniek akcií: zelená fajočka (hotovo/kúpené), červené X (zmazať). */
+export const IconColors = { done: '#1E8E3E', delete: '#D93025' } as const;
+
+/**
+ * Malé tlačidlo s ikonkou namiesto textu (kompaktné zoznamy).
+ * `label` sa nezobrazuje, ale číta ho čítačka obrazovky a na webe je to tooltip.
+ */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  color,
+  active = false,
+  disabled,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  /** Farba znaku (len pre textové znaky ako ✓ a ✕, emoji majú vlastné farby). */
+  color?: string;
+  /** Zvýraznené pozadie, napr. pri kúpenej položke alebo otvorených reakciách. */
+  active?: boolean;
+  disabled?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active, disabled }}
+      // @ts-expect-error title je len pre web (react-native-web ho prenesie ako tooltip)
+      title={label}
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.icon,
+        active && { backgroundColor: color ? `${color}26` : 'rgba(127,127,127,0.18)' },
+        { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 },
+      ]}>
+      <Text style={[styles.iconText, { color: color ?? theme.text }]}>{icon}</Text>
     </Pressable>
   );
 }
@@ -141,5 +186,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   swatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 3 },
+  icon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  iconText: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
   empty: { textAlign: 'center', paddingVertical: Spacing.four },
 });

@@ -9,11 +9,12 @@ import {
   type ShoppingList,
 } from '@family/shared';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, IconButton, IconColors, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -35,6 +36,7 @@ export default function ShoppingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [image, setImage] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reacting, setReacting] = useState<string | null>(null);
 
   const lists = useLiveQuery<ShoppingList>('shopping_lists', family.id, () =>
     supabase.from('shopping_lists').select('*').eq('family_id', family.id).eq('archived', false).order('created_at'),
@@ -190,35 +192,46 @@ export default function ShoppingScreen() {
       )}
       {visible.map((i) => (
         <Card key={i.id} accent={palette.accent}>
-          <ThemedText
-            themeColor={i.checked ? 'textSecondary' : 'text'}
-            style={i.checked ? { textDecorationLine: 'line-through' } : undefined}>
-            {i.checked ? '✅' : '🛒'} {i.name}
-            {i.quantity ? ` (${i.quantity})` : ''}
-          </ThemedText>
-          {i.checked && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
-              {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
-            </ThemedText>
-          )}
-          <Attachment path={i.image_path} height={140} />
-          <Row wrap>
-            <Button
-              variant={i.checked ? 'quiet' : 'primary'}
-              color={i.checked ? undefined : palette.accent}
+          <View style={styles.line}>
+            <IconButton
+              icon="✓"
+              color={IconColors.done}
+              active={i.checked}
               label={i.checked ? t('shopping.undoBought') : t('shopping.markBought')}
               onPress={() => toggle(i)}
             />
-            <Button variant="quiet" label={i.image_path ? t('common.changeImage') : t('common.image')} onPress={() => attach(i)} />
-            {canDelete(i) && <Button variant="quiet" label={t('common.delete')} onPress={() => remove(i)} />}
-          </Row>
+            <View style={styles.grow}>
+              <ThemedText
+                themeColor={i.checked ? 'textSecondary' : 'text'}
+                style={i.checked ? styles.bought : undefined}>
+                {i.name}
+                {i.quantity ? ` (${i.quantity})` : ''}
+              </ThemedText>
+              {i.checked && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
+                  {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
+                </ThemedText>
+              )}
+            </View>
+            <IconButton
+              icon="💬"
+              label={t('board.react')}
+              active={reacting === i.id}
+              onPress={() => setReacting(reacting === i.id ? null : i.id)}
+            />
+            <IconButton icon="🖼️" label={i.image_path ? t('common.changeImage') : t('common.image')} onPress={() => attach(i)} disabled={busy} />
+            {canDelete(i) && <IconButton icon="✕" color={IconColors.delete} label={t('common.delete')} onPress={() => remove(i)} />}
+          </View>
+          <Attachment path={i.image_path} height={140} />
           <Reactions
             target={{ item_id: i.id }}
             rows={reactions.rows.filter((r) => r.item_id === i.id)}
             userId={session?.user.id}
             canModerate={can(role, 'message.moderate')}
             onChanged={reactions.refresh}
+            open={reacting === i.id}
+            onOpenChange={(o) => setReacting(o ? i.id : null)}
           />
         </Card>
       ))}
@@ -231,3 +244,10 @@ export default function ShoppingScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  grow: { flex: 1, paddingHorizontal: 4 },
+  // Kúpená položka: obyčajné (nie tučné) písmo, prečiarknuté.
+  bought: { fontWeight: 400, textDecorationLine: 'line-through' },
+});

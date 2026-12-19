@@ -9,12 +9,12 @@ import {
   type NoteColor,
 } from '@family/shared';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Attachment, ImageChooser } from '@/components/images';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, IconButton, IconColors, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -39,6 +39,7 @@ export default function BoardScreen() {
   // null = odkaz pre všetkých (predvolené)
   const [recipient, setRecipient] = useState<string | null>(null);
   const [image, setImage] = useState<PickedImage | null>(null);
+  const [reacting, setReacting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const members = useMembers(family.id).rows.filter((m) => m.status === 'active');
   const [error, setError] = useState<string | null>(null);
@@ -125,9 +126,20 @@ export default function BoardScreen() {
                 {forMe ? t('board.forYou') : t('board.forName', { name: m.recipient?.display_name ?? t('common.familyMember') })}
               </Text>
             )}
-            <Text style={styles.meta}>
-              {m.author?.display_name ?? t('common.familyMember')} · {new Date(m.created_at).toLocaleString(intl)}
-            </Text>
+            <View style={styles.line}>
+              <Text style={[styles.meta, styles.grow]}>
+                {m.author?.display_name ?? t('common.familyMember')} · {new Date(m.created_at).toLocaleString(intl)}
+              </Text>
+              <IconButton
+                icon="💬"
+                label={t('board.react')}
+                active={reacting === m.id}
+                onPress={() => setReacting(reacting === m.id ? null : m.id)}
+              />
+              {(m.author_id === userId || moderator) && (
+                <IconButton icon="✕" color={IconColors.delete} label={t('common.delete')} onPress={() => remove(m)} />
+              )}
+            </View>
             <Text style={styles.body}>{m.body}</Text>
             <Attachment path={m.image_path} />
             <Reactions
@@ -137,12 +149,9 @@ export default function BoardScreen() {
               canModerate={moderator}
               onChanged={reactions.refresh}
               onNote
+              open={reacting === m.id}
+              onOpenChange={(o) => setReacting(o ? m.id : null)}
             />
-            {(m.author_id === userId || moderator) && (
-              <Row>
-                <Button variant="onNote" label={t('common.delete')} onPress={() => remove(m)} />
-              </Row>
-            )}
           </Card>
         );
       })}
@@ -153,6 +162,8 @@ export default function BoardScreen() {
 const styles = StyleSheet.create({
   to: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, fontSize: 13, fontWeight: 700 },
   toMe: { fontSize: 14 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  grow: { flex: 1 },
   meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
   body: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24 },
 });

@@ -180,6 +180,7 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
   const [activity, setActivity] = useState<ActivityRow[]>([]);
   const [inviteRole, setInviteRole] = useState<FamilyRole>("adult");
   const [error, setError] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(() => fetchFamilyData(family.id, isAdmin), [family.id, isAdmin]);
   const apply = useCallback((d: FamilyData) => {
@@ -202,6 +203,15 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
     const d = await load();
     apply(d);
     if (error) setError(error.message);
+    return !error;
+  }
+
+  async function saveName() {
+    if (!renaming || !renaming.name.trim()) return;
+    const ok = await run(
+      supabase.rpc("rename_member", { fid: family.id, member: renaming.id, new_name: renaming.name.trim() }),
+    );
+    if (ok) setRenaming(null);
   }
 
   return (
@@ -261,7 +271,44 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
               .filter((m) => m.status === "active")
               .map((m) => (
               <tr key={m.profile_id} className="border-t border-black/10 dark:border-white/10">
-                <td className="py-2">{m.profile?.display_name ?? "?"}</td>
+                <td className="py-2">
+                  {renaming?.id === m.profile_id ? (
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        saveName();
+                      }}>
+                      <input
+                        className={input}
+                        autoFocus
+                        maxLength={60}
+                        value={renaming.name}
+                        onChange={(e) => setRenaming({ id: m.profile_id, name: e.target.value })}
+                        onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                      />
+                      <button type="submit" className={primary} disabled={!renaming.name.trim()}>
+                        {t("admin.save")}
+                      </button>
+                      <button type="button" className={quiet} onClick={() => setRenaming(null)}>
+                        {t("admin.cancel")}
+                      </button>
+                    </form>
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      {m.profile?.display_name ?? "?"}
+                      {isAdmin && (
+                        <button
+                          className={quiet}
+                          title={t("admin.rename")}
+                          aria-label={t("admin.rename")}
+                          onClick={() => setRenaming({ id: m.profile_id, name: m.profile?.display_name ?? "" })}>
+                          ✏️
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </td>
                 <td>
                   {isAdmin ? (
                     <select

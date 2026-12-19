@@ -121,6 +121,10 @@ export interface CalendarEvent {
   external_event_id: string | null;
   owner_id: UUID | null;
   title: string;
+  /** Vidí ho rodina v Kalendári? */
+  shared: boolean;
+  /** Názov pre rodinu; null = pôvodný názov */
+  shared_title: string | null;
   starts_at: string;
   ends_at: string;
   all_day: boolean;

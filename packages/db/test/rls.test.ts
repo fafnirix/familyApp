@@ -574,10 +574,12 @@ describe('vlastné udalosti v kalendári', () => {
 
   it('dospelý pridá, upraví a zmaže vlastnú udalosť; vlastník sa doplní sám', async () => {
     await asUser(db, mama, (tx) => tx.query(insert, [...ev('Štedrá večera')]));
-    const seen = await asUser(db, otec, (tx) =>
+    const seen = await asUser(db, mama, (tx) =>
       tx.query<{ owner_id: string }>(`select owner_id from public.calendar_events where title = 'Štedrá večera'`),
     );
     expect(seen.rows).toEqual([{ owner_id: mama }]);
+    const raw = await asUser(db, otec, (tx) => tx.query(`select id from public.calendar_events where title = 'Štedrá večera'`));
+    expect(raw.rows).toHaveLength(0);
     const moved = await asUser(db, mama, (tx) =>
       tx.query(`update public.calendar_events set ends_at = '2026-12-24T20:00:00Z', owner_id = $1 where title = 'Štedrá večera'`, [otec]),
     );
@@ -612,8 +614,28 @@ describe('vlastné udalosti v kalendári', () => {
     );
     const ev1 = await db.query<{ owner_id: string }>(`select owner_id from public.calendar_events where title = 'Porada'`);
     expect(ev1.rows[0]?.owner_id).toBe(mama);
-    const upd = await asUser(db, mama, (tx) => tx.query(`update public.calendar_events set title = 'Y' where title = 'Porada'`));
-    expect(upd.affectedRows).toBe(0);
+    await fails(asUser(db, mama, (tx) => tx.query(`update public.calendar_events set title = 'Y' where title = 'Porada'`)));
+  });
+
+  it('rodina vidí len zverejnené termíny a pod zverejneným názvom', async () => {
+    const cal = (who: string) =>
+      asUser(db, who, (tx) =>
+        tx.query<{ title: string; owner_id: string }>(
+          `select title, owner_id from public.family_calendar($1, '2026-12-01', '2027-01-01')`,
+          [familyId],
+        ),
+      );
+    expect((await cal(otec)).rows).toEqual([]);
+    const shared = await asUser(db, mama, (tx) =>
+      tx.query(`update public.calendar_events set shared = true, shared_title = 'Mama v práci' where title = 'Porada'`),
+    );
+    expect(shared.affectedRows).toBe(1);
+    expect((await cal(otec)).rows).toEqual([{ title: 'Mama v práci', owner_id: mama }]);
+    expect((await cal(dieta)).rows).toHaveLength(1);
+    await fails(asUser(db, otec, (tx) => tx.query(`update public.calendar_events set shared = false where title = 'Porada'`)).then((r) => {
+      if (r.affectedRows === 0) throw new Error('nezmenené');
+    }));
+    expect((await cal(cudzi)).rows).toEqual([]);
   });
 });
 

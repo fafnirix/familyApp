@@ -17,7 +17,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Empty, ErrorText, IconButton, Row, Screen } from '@/components/ui';
+import { Button, Empty, ErrorText, Row, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -82,9 +82,9 @@ export default function CalendarScreen() {
         <Button variant={mode === 'week' ? 'primary' : 'quiet'} label={t('calendar.week')} onPress={() => setMode('week')} />
         <Button variant={mode === 'month' ? 'primary' : 'quiet'} label={t('calendar.month')} onPress={() => setMode('month')} />
         <View style={{ flex: 1 }} />
-        <IconButton icon="‹" label={t('calendar.prev')} onPress={() => shift(-1)} />
+        <Arrow icon="‹" label={t('calendar.prev')} onPress={() => shift(-1)} />
         <Button variant="quiet" label={t('calendar.today')} onPress={() => setAnchor(today)} />
-        <IconButton icon="›" label={t('calendar.next')} onPress={() => shift(1)} />
+        <Arrow icon="›" label={t('calendar.next')} onPress={() => shift(1)} />
       </Row>
       <ThemedText type="smallBold">{label}</ThemedText>
       <Row wrap>
@@ -189,7 +189,23 @@ export default function CalendarScreen() {
   );
 }
 
+/** Výrazná šípka na posun o týždeň alebo mesiac. */
+function Arrow({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      onPress={onPress}
+      style={({ pressed }) => [styles.arrow, pressed && { opacity: 0.7 }]}>
+      <Text style={styles.arrowText}>{icon}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  arrow: { width: 44, height: 40, borderRadius: 20, backgroundColor: '#208AEF', alignItems: 'center', justifyContent: 'center' },
+  arrowText: { color: '#ffffff', fontSize: 28, lineHeight: 30, fontWeight: 700 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 8 },
   dot: { width: 12, height: 12, borderRadius: 6 },
   table: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },

@@ -10,7 +10,7 @@ import {
   type Task,
 } from '@family/shared';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
@@ -301,23 +301,23 @@ export default function TasksScreen() {
         const palette = NOTE_PALETTE[task.color] ?? NOTE_PALETTE.yellow;
         return (
           <Card key={task.id} color={palette.bg}>
-            <Text style={[styles.title, task.status !== 'open' && styles.done]}>{task.title}</Text>
-            {task.notes ? <Text style={styles.notes}>{task.notes}</Text> : null}
-            <Attachment path={task.image_path} />
-            <Text style={styles.meta}>{meta.join(' · ')}</Text>
-            <Row wrap>
+            <View style={styles.line}>
               {editable && task.status === 'open' && (
                 <IconButton icon="✓" color={ICON_COLORS.ok} label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
               )}
               {editable && task.status === 'done' && (
                 <IconButton icon="✓" color={ICON_COLORS.ok} active label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
               )}
+              <Text style={[styles.title, styles.grow, task.status !== 'open' && styles.done]}>{task.title}</Text>
               {can(role, 'task.approve') && task.status === 'done' && task.needs_approval && (
                 <IconButton icon="👍" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
               )}
               {canEdit && <IconButton icon="✏️" label={t('tasks.edit')} onPress={() => setEditingId(task.id)} />}
               {canEdit && <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(task)} />}
-            </Row>
+            </View>
+            {task.notes ? <Text style={styles.notes}>{task.notes}</Text> : null}
+            <Attachment path={task.image_path} />
+            <Text style={styles.meta}>{meta.join(' · ')}</Text>
           </Card>
         );
       })}
@@ -327,6 +327,8 @@ export default function TasksScreen() {
 
 const styles = StyleSheet.create({
   title: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24, fontWeight: 600 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  grow: { flex: 1 },
   done: { textDecorationLine: 'line-through', opacity: 0.6, fontWeight: 400 },
   notes: { color: NOTE_TEXT, fontSize: 15, lineHeight: 21 },
   meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },

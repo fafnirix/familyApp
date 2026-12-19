@@ -9,6 +9,7 @@ import {
   type ShoppingList,
 } from '@family/shared';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
@@ -190,27 +191,14 @@ export default function ShoppingScreen() {
       )}
       {visible.map((i) => (
         <Card key={i.id} accent={palette.accent}>
-          <ThemedText
-            themeColor={i.checked ? 'textSecondary' : 'text'}
-            style={i.checked ? { textDecorationLine: 'line-through', fontWeight: 400 } : undefined}>
-            {i.name}
-            {i.quantity ? ` (${i.quantity})` : ''}
-          </ThemedText>
-          {i.checked && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
-              {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
-            </ThemedText>
-          )}
-          <Attachment path={i.image_path} height={140} />
           <Reactions
             target={{ item_id: i.id }}
             rows={reactions.rows.filter((r) => r.item_id === i.id)}
             userId={session?.user.id}
             canModerate={can(role, 'message.moderate')}
             onChanged={reactions.refresh}
-            actions={
-              <>
+            leading={
+              <View style={styles.line}>
                 <IconButton
                   icon="✓"
                   color={ICON_COLORS.ok}
@@ -218,11 +206,28 @@ export default function ShoppingScreen() {
                   label={i.checked ? t('shopping.undoBought') : t('shopping.markBought')}
                   onPress={() => toggle(i)}
                 />
+                <View style={styles.grow}>
+                  <ThemedText themeColor={i.checked ? 'textSecondary' : 'text'} style={i.checked ? styles.bought : undefined}>
+                    {i.name}
+                    {i.quantity ? ` (${i.quantity})` : ''}
+                  </ThemedText>
+                  {i.checked && (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
+                      {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
+                    </ThemedText>
+                  )}
+                </View>
+              </View>
+            }
+            actions={
+              <>
                 <IconButton icon="🖼️" label={i.image_path ? t('common.changeImage') : t('common.image')} onPress={() => attach(i)} disabled={busy} />
                 {canDelete(i) && <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(i)} />}
               </>
             }
           />
+          <Attachment path={i.image_path} height={140} />
         </Card>
       ))}
       {list && can(role, 'shopping.list.manage') && (
@@ -234,3 +239,10 @@ export default function ShoppingScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  grow: { flex: 1 },
+  // Kúpená položka: obyčajné (nie tučné) písmo, prečiarknuté.
+  bought: { fontWeight: 400, textDecorationLine: 'line-through' },
+});

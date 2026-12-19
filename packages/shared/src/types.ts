@@ -11,6 +11,8 @@ export interface Profile {
   id: UUID;
   display_name: string;
   avatar_url: string | null;
+  avatar_emoji: string | null;
+  avatar_color: NoteColor | null;
   birth_year: number | null;
   locale: string;
   created_at: string;
@@ -154,3 +156,24 @@ export interface Reaction {
 }
 
 export const QUICK_EMOJI = ['👍', '❤️', '😂', '😮', '🙏', '✅', '❓'] as const;
+
+/** Avatary na výber: zvieratká a pár ďalších, ktoré poznajú aj deti. */
+export const AVATAR_EMOJI = [
+  '🐻', '🦊', '🐼', '🐨', '🐯', '🦁', '🐸', '🐵', '🐶', '🐱', '🐰', '🐭',
+  '🐷', '🐮', '🐔', '🐧', '🦉', '🦄', '🐢', '🐙', '🐳', '🦋', '🐞', '🌻',
+  '⚽', '🎸', '🚀', '🌈', '⭐', '🍕', '🎨', '📚',
+] as const;
+
+/** Ako zobraziť avatar: zvolené emoji, inak prvé písmeno mena; farba zvolená, inak odvodená z mena. */
+export function avatarLook(p: { display_name?: string | null; avatar_emoji?: string | null; avatar_color?: string | null } | null | undefined): {
+  text: string;
+  isEmoji: boolean;
+  color: NoteColor;
+} {
+  const name = (p?.display_name ?? '?').trim() || '?';
+  const color = (NOTE_COLORS as readonly string[]).includes(p?.avatar_color ?? '')
+    ? (p!.avatar_color as NoteColor)
+    : NOTE_COLORS[[...name].reduce((a, c) => a + c.codePointAt(0)!, 0) % NOTE_COLORS.length]!;
+  if (p?.avatar_emoji) return { text: p.avatar_emoji, isEmoji: true, color };
+  return { text: [...name][0]!.toUpperCase(), isEmoji: false, color };
+}

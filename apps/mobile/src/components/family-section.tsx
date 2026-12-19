@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Field, Row } from '@/components/ui';
 import { callFunction } from '@/lib/functions';
@@ -85,7 +86,10 @@ export function FamilySection({ familyId, role }: { familyId: string; role: Fami
       <ThemedText type="smallBold">{t('family.children')}</ThemedText>
       {children.map((c) => (
         <Card key={c.profile_id}>
-          <ThemedText>{c.profile?.display_name}</ThemedText>
+          <Row>
+            <Avatar profile={c.profile} />
+            <ThemedText>{c.profile?.display_name}</ThemedText>
+          </Row>
           {login?.childId === c.profile_id ? (
             <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
               <View style={{ backgroundColor: '#fff', padding: 12, borderRadius: 12 }}>

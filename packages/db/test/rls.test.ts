@@ -156,6 +156,27 @@ describe('rodina a členstvo', () => {
   });
 });
 
+describe('avatar', () => {
+  it('každý si nastaví vlastný avatar, cudzí ani neplatnú farbu nie', async () => {
+    await asUser(db, dieta, (tx) =>
+      tx.query(`update public.profiles set avatar_emoji = '🦊', avatar_color = 'green' where id = $1`, [dieta]),
+    );
+    const seen = await asUser(db, mama, async (tx) => {
+      const { rows } = await tx.query<{ avatar_emoji: string; avatar_color: string }>(
+        `select avatar_emoji, avatar_color from public.profiles where id = $1`,
+        [dieta],
+      );
+      return rows[0];
+    });
+    expect(seen).toEqual({ avatar_emoji: '🦊', avatar_color: 'green' });
+    const changed = await asUser(db, otec, (tx) =>
+      tx.query(`update public.profiles set avatar_emoji = '🐷' where id = $1`, [dieta]),
+    );
+    expect(changed.affectedRows).toBe(0);
+    await fails(asUser(db, dieta, (tx) => tx.query(`update public.profiles set avatar_color = 'red' where id = $1`, [dieta])));
+  });
+});
+
 describe('nástenka', () => {
   it('dieťa napíše odkaz, ale nepripne ho', async () => {
     await asUser(db, dieta, (tx) =>

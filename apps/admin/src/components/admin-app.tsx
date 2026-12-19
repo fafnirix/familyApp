@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  avatarLook,
   FAMILY_ROLES,
   LOCALES,
+  NOTE_PALETTE,
   isAdult,
   type Family,
   type FamilyRole,
@@ -21,7 +23,7 @@ type MemberRow = {
   role: FamilyRole;
   status: "pending" | "active";
   joined_at: string;
-  profile: { display_name: string; is_child_account: boolean } | null;
+  profile: { display_name: string; is_child_account: boolean; avatar_emoji: string | null; avatar_color: string | null } | null;
 };
 type ActivityRow = { id: number; action: string; entity: string; at: string; actor: { display_name: string } | null };
 
@@ -145,7 +147,7 @@ async function fetchFamilyData(familyId: string, isAdmin: boolean): Promise<Fami
   const [m, i, a] = await Promise.all([
     supabase
       .from("family_members")
-      .select("profile_id, role, status, joined_at, profile:profiles!family_members_profile_id_fkey(display_name, is_child_account)")
+      .select("profile_id, role, status, joined_at, profile:profiles!family_members_profile_id_fkey(display_name, is_child_account, avatar_emoji, avatar_color)")
       .eq("family_id", familyId)
       .order("joined_at"),
     isAdmin
@@ -170,6 +172,20 @@ async function fetchFamilyData(familyId: string, isAdmin: boolean): Promise<Fami
     activity: (a.data ?? []) as unknown as ActivityRow[],
     error: m.error?.message ?? i.error?.message ?? a.error?.message ?? null,
   };
+}
+
+/** Okrúhly avatar člena: zvolené emoji na farebnom pozadí, inak iniciála. */
+function AvatarBadge({ profile }: { profile: MemberRow["profile"] }) {
+  const look = avatarLook(profile);
+  const palette = NOTE_PALETTE[look.color];
+  return (
+    <span
+      aria-hidden
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+      style={{ backgroundColor: look.isEmoji ? palette.bg : palette.accent }}>
+      {look.text}
+    </span>
+  );
 }
 
 function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boolean; userId: string }) {
@@ -261,7 +277,12 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
               .filter((m) => m.status === "active")
               .map((m) => (
               <tr key={m.profile_id} className="border-t border-black/10 dark:border-white/10">
-                <td className="py-2">{m.profile?.display_name ?? "?"}</td>
+                <td className="py-2">
+                  <span className="flex items-center gap-2">
+                    <AvatarBadge profile={m.profile} />
+                    {m.profile?.display_name ?? "?"}
+                  </span>
+                </td>
                 <td>
                   {isAdmin ? (
                     <select

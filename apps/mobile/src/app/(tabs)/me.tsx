@@ -1,5 +1,6 @@
 import { can, LOCALES, type Locale } from '@family/shared';
 
+import { AvatarPicker } from '@/components/avatar';
 import { FamilySection } from '@/components/family-section';
 import { InvitationsSection } from '@/components/invitations-section';
 import { ThemedText } from '@/components/themed-text';
@@ -22,6 +23,7 @@ export default function MeScreen() {
           {family.name} · {t(`role.${role}`)}
         </ThemedText>
       </Card>
+      {session && <AvatarPicker userId={session.user.id} />}
       {can(role, 'family.manage') && <InvitationsSection familyId={family.id} familyName={family.name} />}
       <FamilySection familyId={family.id} role={role} />
       <ThemedText type="smallBold">{t('me.language')}</ThemedText>

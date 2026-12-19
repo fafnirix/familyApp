@@ -34,6 +34,8 @@ export function Reactions({
   onChanged,
   onNote = false,
   actions,
+  header,
+  children,
 }: {
   target: { message_id: string } | { item_id: string };
   rows: ReactionRow[];
@@ -44,6 +46,10 @@ export function Reactions({
   onNote?: boolean;
   /** Ďalšie ikonky (kúpené, obrázok, zmazať) v tom istom riadku vpravo. */
   actions?: ReactNode;
+  /** Obsah vľavo v prvom riadku (názov, autor…); ikonky sú v tom istom riadku vpravo. */
+  header?: ReactNode;
+  /** Obsah medzi prvým riadkom a reakciami (text, obrázok…). */
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -88,6 +94,12 @@ export function Reactions({
 
   return (
     <View style={styles.wrap}>
+      <View style={styles.headerRow}>
+        <View style={styles.header}>{header}</View>
+        <IconButton icon="💬" label={t('board.react')} active={open} onPress={() => setOpen((o) => !o)} />
+        {actions}
+      </View>
+      {children}
       {replies.map((r) => (
         <View key={r.id} style={[styles.reply, { backgroundColor: chipBg }]}>
           <Text style={[styles.replyText, textColor]}>
@@ -101,23 +113,22 @@ export function Reactions({
           )}
         </View>
       ))}
-      <Row wrap>
-        {[...emojis.entries()].map(([emoji, e]) => (
-          <Pressable
-            key={emoji}
-            accessibilityRole="button"
-            accessibilityLabel={`${emoji} ${e.names.join(', ')}`}
-            onPress={() => toggleEmoji(emoji)}
-            style={[styles.chip, { backgroundColor: chipBg, borderColor: e.mine ? '#208AEF' : 'transparent' }]}>
-            <Text style={[styles.chipText, textColor]}>
-              {emoji} {e.count}
-            </Text>
-          </Pressable>
-        ))}
-        <View style={styles.spacer} />
-        <IconButton icon="💬" label={t('board.react')} active={open} onPress={() => setOpen((o) => !o)} />
-        {actions}
-      </Row>
+      {emojis.size > 0 && (
+        <Row wrap>
+          {[...emojis.entries()].map(([emoji, e]) => (
+            <Pressable
+              key={emoji}
+              accessibilityRole="button"
+              accessibilityLabel={`${emoji} ${e.names.join(', ')}`}
+              onPress={() => toggleEmoji(emoji)}
+              style={[styles.chip, { backgroundColor: chipBg, borderColor: e.mine ? '#208AEF' : 'transparent' }]}>
+              <Text style={[styles.chipText, textColor]}>
+                {emoji} {e.count}
+              </Text>
+            </Pressable>
+          ))}
+        </Row>
+      )}
       {open && (
         <View style={styles.wrap}>
           <Row wrap>
@@ -150,7 +161,8 @@ export function Reactions({
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
-  spacer: { flex: 1 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  header: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   chip: { borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 2 },
   chipText: { fontSize: 14, fontWeight: 600 },
   emoji: { fontSize: 20 },

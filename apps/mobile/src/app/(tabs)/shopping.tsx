@@ -190,26 +190,13 @@ export default function ShoppingScreen() {
       )}
       {visible.map((i) => (
         <Card key={i.id} accent={palette.accent}>
-          <ThemedText
-            themeColor={i.checked ? 'textSecondary' : 'text'}
-            style={i.checked ? { textDecorationLine: 'line-through', fontWeight: 400 } : undefined}>
-            {i.name}
-            {i.quantity ? ` (${i.quantity})` : ''}
-          </ThemedText>
-          {i.checked && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
-              {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
-            </ThemedText>
-          )}
-          <Attachment path={i.image_path} height={140} />
           <Reactions
             target={{ item_id: i.id }}
             rows={reactions.rows.filter((r) => r.item_id === i.id)}
             userId={session?.user.id}
             canModerate={can(role, 'message.moderate')}
             onChanged={reactions.refresh}
-            actions={
+            header={
               <>
                 <IconButton
                   icon="✓"
@@ -218,11 +205,29 @@ export default function ShoppingScreen() {
                   label={i.checked ? t('shopping.undoBought') : t('shopping.markBought')}
                   onPress={() => toggle(i)}
                 />
+                <ThemedText
+                  numberOfLines={2}
+                  style={[{ flex: 1 }, i.checked && { textDecorationLine: 'line-through', fontWeight: 400 }]}
+                  themeColor={i.checked ? 'textSecondary' : 'text'}>
+                  {i.name}
+                  {i.quantity ? ` (${i.quantity})` : ''}
+                </ThemedText>
+              </>
+            }
+            actions={
+              <>
                 <IconButton icon="🖼️" label={i.image_path ? t('common.changeImage') : t('common.image')} onPress={() => attach(i)} disabled={busy} />
                 {canDelete(i) && <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(i)} />}
               </>
-            }
-          />
+            }>
+            {i.checked && (
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
+                {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
+              </ThemedText>
+            )}
+            <Attachment path={i.image_path} height={140} />
+          </Reactions>
         </Card>
       ))}
       {list && can(role, 'shopping.list.manage') && (

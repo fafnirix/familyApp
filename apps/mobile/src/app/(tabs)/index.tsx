@@ -125,11 +125,6 @@ export default function BoardScreen() {
                 {forMe ? t('board.forYou') : t('board.forName', { name: m.recipient?.display_name ?? t('common.familyMember') })}
               </Text>
             )}
-            <Text style={styles.meta}>
-              {m.author?.display_name ?? t('common.familyMember')} · {new Date(m.created_at).toLocaleString(intl)}
-            </Text>
-            <Text style={styles.body}>{m.body}</Text>
-            <Attachment path={m.image_path} />
             <Reactions
               target={{ message_id: m.id }}
               rows={reactions.rows.filter((r) => r.message_id === m.id)}
@@ -137,12 +132,19 @@ export default function BoardScreen() {
               canModerate={moderator}
               onChanged={reactions.refresh}
               onNote
+              header={
+                <Text style={styles.meta} numberOfLines={1}>
+                  {m.author?.display_name ?? t('common.familyMember')} · {new Date(m.created_at).toLocaleString(intl)}
+                </Text>
+              }
               actions={
                 (m.author_id === userId || moderator) && (
                   <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(m)} />
                 )
-              }
-            />
+              }>
+              <Text style={styles.body}>{m.body}</Text>
+              <Attachment path={m.image_path} />
+            </Reactions>
           </Card>
         );
       })}
@@ -153,6 +155,6 @@ export default function BoardScreen() {
 const styles = StyleSheet.create({
   to: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, fontSize: 13, fontWeight: 700 },
   toMe: { fontSize: 14 },
-  meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
+  meta: { flex: 1, color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
   body: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24 },
 });

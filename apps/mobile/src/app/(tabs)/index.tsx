@@ -14,7 +14,7 @@ import { StyleSheet, Text } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Attachment, ImageChooser } from '@/components/images';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
-import { Button, Card, Empty, ErrorText, Field, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -137,12 +137,12 @@ export default function BoardScreen() {
               canModerate={moderator}
               onChanged={reactions.refresh}
               onNote
+              actions={
+                (m.author_id === userId || moderator) && (
+                  <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(m)} />
+                )
+              }
             />
-            {(m.author_id === userId || moderator) && (
-              <Row>
-                <Button variant="onNote" label={t('common.delete')} onPress={() => remove(m)} />
-              </Row>
-            )}
           </Card>
         );
       })}

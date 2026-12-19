@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -69,6 +69,48 @@ export function Button({
     </Pressable>
   );
 }
+
+/**
+ * Malé okrúhle tlačidlo s ikonkou (znakom/emoji) pre kompaktné zoznamy.
+ * `label` sa nezobrazuje, slúži pre čítačky obrazovky a ako tooltip na webe.
+ */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  color,
+  active,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Farba znaku (napr. zelená fajka, červené X). */
+  color?: string;
+  /** Zvýraznené pozadie, napr. keď je položka kúpená. */
+  active?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, selected: active }}
+      // @ts-expect-error title funguje len na webe (tooltip)
+      title={label}
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.icon,
+        { backgroundColor: active ? 'rgba(30,142,62,0.15)' : 'rgba(127,127,127,0.12)', opacity: disabled ? 0.4 : pressed ? 0.6 : 1 },
+      ]}>
+      <Text style={[styles.iconText, color ? { color } : undefined]}>{icon}</Text>
+    </Pressable>
+  );
+}
+
+export const ICON_COLORS = { ok: '#1E8E3E', danger: '#D93025' } as const;
 
 export function Card({
   children,
@@ -140,6 +182,8 @@ const styles = StyleSheet.create({
   button: { borderRadius: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, alignItems: 'center' },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  icon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  iconText: { fontSize: 17, fontWeight: 700, lineHeight: 20 },
   swatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 3 },
   empty: { textAlign: 'center', paddingVertical: Spacing.four },
 });

@@ -1,5 +1,5 @@
 import { NOTE_TEXT, QUICK_EMOJI, reactionInputSchema, type Reaction } from '@family/shared';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 
-import { Button, ErrorText, Field, Row } from './ui';
+import { Button, ErrorText, Field, IconButton, Row } from './ui';
 
 export type ReactionRow = Reaction & { author: { display_name: string } | null };
 
@@ -33,6 +33,7 @@ export function Reactions({
   canModerate,
   onChanged,
   onNote = false,
+  actions,
 }: {
   target: { message_id: string } | { item_id: string };
   rows: ReactionRow[];
@@ -41,6 +42,8 @@ export function Reactions({
   onChanged: () => void;
   /** Na farebnom lístočku: tmavý text a polopriehľadné tlačidlá. */
   onNote?: boolean;
+  /** Ďalšie ikonky (kúpené, obrázok, zmazať) v tom istom riadku vpravo. */
+  actions?: ReactNode;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -111,7 +114,9 @@ export function Reactions({
             </Text>
           </Pressable>
         ))}
-        <Button variant={onNote ? 'onNote' : 'quiet'} label={t('board.react')} onPress={() => setOpen((o) => !o)} />
+        <View style={styles.spacer} />
+        <IconButton icon="💬" label={t('board.react')} active={open} onPress={() => setOpen((o) => !o)} />
+        {actions}
       </Row>
       {open && (
         <View style={styles.wrap}>
@@ -145,6 +150,7 @@ export function Reactions({
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
+  spacer: { flex: 1 },
   chip: { borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 2 },
   chipText: { fontSize: 14, fontWeight: 600 },
   emoji: { fontSize: 20 },

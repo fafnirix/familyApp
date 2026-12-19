@@ -115,9 +115,11 @@ export interface CalendarConnection {
 
 export interface CalendarEvent {
   id: UUID;
-  source_id: UUID;
+  /** null = vlastná udalosť zadaná v appke */
+  source_id: UUID | null;
   family_id: UUID;
-  external_event_id: string;
+  external_event_id: string | null;
+  owner_id: UUID | null;
   title: string;
   starts_at: string;
   ends_at: string;

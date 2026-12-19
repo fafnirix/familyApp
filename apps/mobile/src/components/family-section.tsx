@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
+import { InviteSection } from '@/components/invite-section';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Field, Row } from '@/components/ui';
 import { callFunction } from '@/lib/functions';
@@ -81,6 +82,8 @@ export function FamilySection({ familyId, role }: { familyId: string; role: Fami
           ))}
         </>
       )}
+
+      {isAdmin && <InviteSection familyId={familyId} />}
 
       <ThemedText type="smallBold">{t('family.children')}</ThemedText>
       {children.map((c) => (

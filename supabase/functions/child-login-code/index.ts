@@ -12,12 +12,14 @@ Deno.serve(
     await requireRole(client, family_id, ['admin', 'adult']);
 
     const admin = adminClient();
-    const { data: member } = await admin
+    // Väzbu na profiles treba pomenovať: family_members má dve (profile_id aj approved_by).
+    const { data: member, error: memberError } = await admin
       .from('family_members')
-      .select('role, status, profile:profiles!inner(is_child_account)')
+      .select('role, status, profile:profiles!family_members_profile_id_fkey!inner(is_child_account)')
       .eq('family_id', family_id)
       .eq('profile_id', child_id)
       .maybeSingle();
+    if (memberError) throw new HttpError(500, memberError.message);
     const profile = member?.profile as unknown as { is_child_account: boolean } | undefined;
     if (!member || member.role !== 'child' || !profile?.is_child_account) {
       throw new HttpError(404, 'Dieťa v tejto rodine neexistuje');

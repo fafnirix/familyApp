@@ -1,8 +1,10 @@
 import { can, LOCALES, type Locale } from '@family/shared';
 
 import { AvatarPicker } from '@/components/avatar';
+import { CalendarConnect } from '@/components/calendar-connect';
 import { FamilySection } from '@/components/family-section';
 import { InvitationsSection } from '@/components/invitations-section';
+import { OwnEvents } from '@/components/own-events';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -24,6 +26,8 @@ export default function MeScreen() {
         </ThemedText>
       </Card>
       {session && <AvatarPicker userId={session.user.id} />}
+      {session && can(role, 'calendar.connect') && <OwnEvents familyId={family.id} userId={session.user.id} />}
+      {can(role, 'calendar.connect') && <CalendarConnect familyId={family.id} onSynced={() => {}} />}
       {can(role, 'family.manage') && <InvitationsSection familyId={family.id} familyName={family.name} />}
       <FamilySection familyId={family.id} role={role} />
       <ThemedText type="smallBold">{t('me.language')}</ThemedText>

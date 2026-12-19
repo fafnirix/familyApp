@@ -567,6 +567,56 @@ describe('prepojenie kalendára', () => {
   });
 });
 
+describe('vlastné udalosti v kalendári', () => {
+  const ev = (title: string) =>
+    [familyId, title, '2026-12-24T17:00:00Z', '2026-12-24T19:00:00Z'] as const;
+  const insert = `insert into public.calendar_events (family_id, title, starts_at, ends_at) values ($1, $2, $3, $4)`;
+
+  it('dospelý pridá, upraví a zmaže vlastnú udalosť; vlastník sa doplní sám', async () => {
+    await asUser(db, mama, (tx) => tx.query(insert, [...ev('Štedrá večera')]));
+    const seen = await asUser(db, otec, (tx) =>
+      tx.query<{ owner_id: string }>(`select owner_id from public.calendar_events where title = 'Štedrá večera'`),
+    );
+    expect(seen.rows).toEqual([{ owner_id: mama }]);
+    const moved = await asUser(db, mama, (tx) =>
+      tx.query(`update public.calendar_events set ends_at = '2026-12-24T20:00:00Z', owner_id = $1 where title = 'Štedrá večera'`, [otec]),
+    );
+    expect(moved.affectedRows).toBe(1);
+    const owner = await db.query<{ owner_id: string }>(`select owner_id from public.calendar_events where title = 'Štedrá večera'`);
+    expect(owner.rows[0]?.owner_id).toBe(mama);
+  });
+
+  it('cudziu udalosť nikto iný neupraví ani nezmaže, dieťa nepridá', async () => {
+    const upd = await asUser(db, otec, (tx) => tx.query(`update public.calendar_events set title = 'X' where title = 'Štedrá večera'`));
+    expect(upd.affectedRows).toBe(0);
+    const del = await asUser(db, otec, (tx) => tx.query(`delete from public.calendar_events where title = 'Štedrá večera'`));
+    expect(del.affectedRows).toBe(0);
+    await fails(asUser(db, dieta, (tx) => tx.query(insert, [...ev('Párty')])));
+    await fails(asUser(db, cudzi, (tx) => tx.query(insert, [...ev('Cudzia')])));
+    await fails(asUser(db, otec, (tx) => tx.query(insert, [familyId, 'Zlá', '2026-12-24T19:00:00Z', '2026-12-24T17:00:00Z'])));
+    const gone = await asUser(db, mama, (tx) => tx.query(`delete from public.calendar_events where title = 'Štedrá večera'`));
+    expect(gone.affectedRows).toBe(1);
+  });
+
+  it('udalosť zo synchronizácie dostane vlastníka prepojenia a klient ju nemení', async () => {
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.calendar_sources (connection_id, family_id, external_calendar_id, name)
+       select id, $1, 'cal-1', 'Mama' from public.calendar_connections where profile_id = $2 and provider = 'ics'
+       returning id`,
+      [familyId, mama],
+    );
+    await db.query(
+      `insert into public.calendar_events (source_id, family_id, external_event_id, title, starts_at, ends_at)
+       values ($1, $2, 'e1', 'Porada', '2026-12-22T08:00:00Z', '2026-12-22T09:00:00Z')`,
+      [rows[0]!.id, familyId],
+    );
+    const ev1 = await db.query<{ owner_id: string }>(`select owner_id from public.calendar_events where title = 'Porada'`);
+    expect(ev1.rows[0]?.owner_id).toBe(mama);
+    const upd = await asUser(db, mama, (tx) => tx.query(`update public.calendar_events set title = 'Y' where title = 'Porada'`));
+    expect(upd.affectedRows).toBe(0);
+  });
+});
+
 describe('admin', () => {
   it('admin zmaže rodinu a s ňou všetky dáta', async () => {
     const res = await asUser(db, mama, (tx) => tx.query(`delete from public.families where id = $1`, [familyId]));

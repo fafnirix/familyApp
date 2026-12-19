@@ -14,7 +14,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Empty, ErrorText, Field, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
+import { Button, Card, Empty, ErrorText, Field, DONE_TEXT, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
@@ -306,9 +306,9 @@ export default function TasksScreen() {
                 <IconButton icon="✓" color={ICON_COLORS.ok} label={t('tasks.markDone')} onPress={() => setStatus(task, 'done')} />
               )}
               {editable && task.status === 'done' && (
-                <IconButton icon="✓" color={ICON_COLORS.ok} active label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
+                <IconButton icon="✓" color={ICON_COLORS.done} label={t('tasks.reopen')} onPress={() => setStatus(task, 'open')} />
               )}
-              <Text style={[styles.title, styles.grow, task.status !== 'open' && styles.done]}>{task.title}</Text>
+              <Text style={[styles.title, styles.grow, task.status !== 'open' && DONE_TEXT]}>{task.title}</Text>
               {can(role, 'task.approve') && task.status === 'done' && task.needs_approval && (
                 <IconButton icon="👍" label={t('tasks.approve')} onPress={() => setStatus(task, 'approved')} />
               )}
@@ -329,7 +329,6 @@ const styles = StyleSheet.create({
   title: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24, fontWeight: 600 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   grow: { flex: 1 },
-  done: { textDecorationLine: 'line-through', opacity: 0.6, fontWeight: 400 },
   notes: { color: NOTE_TEXT, fontSize: 15, lineHeight: 21 },
   meta: { color: NOTE_TEXT, opacity: 0.65, fontSize: 13, fontWeight: 500 },
 });

@@ -18,6 +18,7 @@ Deno.serve(
     if (error) throw error;
 
     let sent = 0;
+    const failures: { error: string; message: string }[] = [];
     for (const row of (rows ?? []) as OutboxRow[]) {
       const { data: tokens } = await db
         .from('push_tokens')
@@ -30,13 +31,19 @@ Deno.serve(
       }));
       const messages = buildMessages(row, flat);
       try {
-        if (messages.length) await sendExpoPush(messages, fetch, Deno.env.get('EXPO_ACCESS_TOKEN'));
+        const errors = messages.length ? await sendExpoPush(messages, fetch, Deno.env.get('EXPO_ACCESS_TOKEN')) : [];
         await db.from('notification_outbox').update({ sent_at: new Date().toISOString() }).eq('id', row.id);
-        sent += messages.length;
+        sent += messages.length - errors.length;
+        for (const e of errors) {
+          console.error('push ticket', row.id, e.error, e.message);
+          failures.push({ error: e.error, message: e.message });
+          // Odinštalovaná appka: token už nikdy nebude fungovať.
+          if (e.error === 'DeviceNotRegistered') await db.from('push_tokens').delete().eq('expo_token', e.to);
+        }
       } catch (e) {
         console.error('push', row.id, e);
       }
     }
-    return json({ processed: rows?.length ?? 0, sent });
+    return json({ processed: rows?.length ?? 0, sent, failures });
   }),
 );

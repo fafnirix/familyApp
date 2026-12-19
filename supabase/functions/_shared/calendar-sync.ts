@@ -50,7 +50,15 @@ export async function syncSources(db: SupabaseClient, env: SyncEnv, sourceIds?: 
   for (const src of (data ?? []) as unknown as SourceRow[]) {
     try {
       const events = await fetchSourceEvents(src, env, from, to);
+      // Zverejnenie a názov pre rodinu si rodič nastavil sám: pri novom načítaní ich zachováme.
+      const prev = await db.from('calendar_events').select('external_event_id, shared, shared_title').eq('source_id', src.id);
+      if (prev.error) throw prev.error;
+      const kept = new Map(
+        (prev.data ?? []).map((p: { external_event_id: string; shared: boolean; shared_title: string | null }) => [p.external_event_id, p]),
+      );
       const rows = events.map((e) => ({
+        shared: kept.get(e.externalId)?.shared ?? false,
+        shared_title: kept.get(e.externalId)?.shared_title ?? null,
         source_id: src.id,
         family_id: src.family_id,
         external_event_id: e.externalId,

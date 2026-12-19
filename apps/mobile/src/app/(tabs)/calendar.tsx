@@ -26,9 +26,7 @@ import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
 
 type Mode = 'week' | 'month';
-type EventRow = Pick<CalendarEvent, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day' | 'owner_id' | 'source_id'> & {
-  source: { visible: boolean } | null;
-};
+type EventRow = Pick<CalendarEvent, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day' | 'owner_id'>;
 
 const MONTH_PREVIEW = 3;
 
@@ -51,16 +49,11 @@ export default function CalendarScreen() {
     [parents],
   );
 
+  // Rodina vidí len zverejnené termíny pod zverejneným názvom (funkcia family_calendar).
   const events = useLiveQuery<EventRow>('calendar_events', family.id, () =>
     supabase
-      .from('calendar_events')
-      .select('id, title, starts_at, ends_at, all_day, owner_id, source_id, source:calendar_sources(visible)')
-      .eq('family_id', family.id)
-      .gte('ends_at', from.toISOString())
-      .lt('starts_at', to.toISOString())
-      .order('all_day', { ascending: false })
-      .order('starts_at')
-      .overrideTypes<EventRow[], { merge: false }>(),
+      .rpc('family_calendar', { fid: family.id, from_ts: from.toISOString(), to_ts: to.toISOString() })
+      .then(({ data, error }) => ({ data: data as EventRow[] | null, error })),
   );
   const { refresh } = events;
   const rangeKey = from.getTime();
@@ -68,8 +61,8 @@ export default function CalendarScreen() {
     refresh();
   }, [rangeKey, refresh]);
 
-  // Len termíny rodičov a len zo zobrazených kalendárov.
-  const visible = events.rows.filter((e) => (e.source === null || e.source.visible) && e.owner_id && colors[e.owner_id]);
+  // Len termíny rodičov.
+  const visible = events.rows.filter((e) => e.owner_id && colors[e.owner_id]);
 
   function shift(dir: -1 | 1) {
     setAnchor((a) => (mode === 'week' ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));

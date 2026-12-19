@@ -8,13 +8,17 @@ import { useI18n } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
 
-type Own = Pick<CalendarEvent, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day'>;
+type Own = Pick<CalendarEvent, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day' | 'source_id' | 'shared' | 'shared_title'> & {
+  source: { name: string } | null;
+};
+
+const DAY = 24 * 60 * 60 * 1000;
 
 const empty = () => ({ title: '', date: formatDate(new Date()), start: '', end: '', allDay: false });
 
 /** Vlastné termíny rodiča v záložke Ja: pridanie, úprava a zmazanie. Rodina ich vidí v Kalendári. */
 export function OwnEvents({ familyId, userId }: { familyId: string; userId: string }) {
-  const { t, intl } = useI18n();
+  const { t } = useI18n();
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,12 +29,13 @@ export function OwnEvents({ familyId, userId }: { familyId: string; userId: stri
     from.setHours(0, 0, 0, 0);
     return supabase
       .from('calendar_events')
-      .select('id, title, starts_at, ends_at, all_day')
+      .select('id, title, starts_at, ends_at, all_day, source_id, shared, shared_title, source:calendar_sources(name)')
       .eq('family_id', familyId)
       .eq('owner_id', userId)
-      .is('source_id', null)
       .gte('ends_at', from.toISOString())
-      .order('starts_at');
+      .lt('starts_at', new Date(from.getTime() + 60 * DAY).toISOString())
+      .order('starts_at')
+      .overrideTypes<Own[], { merge: false }>();
   });
 
   async function save() {
@@ -44,7 +49,7 @@ export function OwnEvents({ familyId, userId }: { familyId: string; userId: stri
     const row = { title, all_day: form.allDay, ...range };
     const { error } = editing
       ? await supabase.from('calendar_events').update(row).eq('id', editing)
-      : await supabase.from('calendar_events').insert({ ...row, family_id: familyId });
+      : await supabase.from('calendar_events').insert({ ...row, family_id: familyId, shared: true });
     setBusy(false);
     setError(error?.message ?? null);
     if (!error) {
@@ -114,25 +119,97 @@ export function OwnEvents({ familyId, userId }: { familyId: string; userId: stri
       <ErrorText text={error ?? events.error} />
       {!events.loading && events.rows.length === 0 && <Empty text={t('calendar.noOwnEvents')} />}
       {events.rows.map((e) => (
-        <View key={e.id} style={[styles.item, editing === e.id && styles.itemEditing]}>
-          <View style={{ flex: 1 }}>
-            <ThemedText>{e.title}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {new Date(e.starts_at).toLocaleDateString(intl)} ·{' '}
-              {e.all_day ? t('calendar.allDay') : `${formatTime(new Date(e.starts_at))}–${formatTime(new Date(e.ends_at))}`}
-            </ThemedText>
-          </View>
-          <IconButton icon="✏️" label={t('calendar.edit')} onPress={() => edit(e)} />
-          <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(e)} />
-        </View>
+        <EventItem key={e.id} event={e} editing={editing === e.id} onEdit={() => edit(e)} onRemove={() => remove(e)} onChanged={events.refresh} />
       ))}
     </Card>
+  );
+}
+
+/** Jeden termín: zverejniť alebo skryť, názov pre rodinu; vlastný termín aj upraviť a zmazať. */
+function EventItem({
+  event: e,
+  editing,
+  onEdit,
+  onRemove,
+  onChanged,
+}: {
+  event: Own;
+  editing: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
+  onChanged: () => void;
+}) {
+  const { t, intl } = useI18n();
+  const [name, setName] = useState(e.shared_title ?? e.title);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  async function update(patch: Partial<Pick<Own, 'shared' | 'shared_title'>>) {
+    const { error } = await supabase.from('calendar_events').update(patch).eq('id', e.id);
+    setError(error?.message ?? null);
+    onChanged();
+    return !error;
+  }
+
+  async function saveName() {
+    const clean = name.trim();
+    const shared_title = !clean || clean === e.title ? null : clean;
+    if (shared_title === e.shared_title) return;
+    if (await update({ shared_title })) {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1500);
+    }
+  }
+
+  return (
+    <View style={[styles.item, editing && styles.itemEditing]}>
+      <View style={styles.itemHead}>
+        <View style={{ flex: 1 }}>
+          <ThemedText>{e.title}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {new Date(e.starts_at).toLocaleDateString(intl)} ·{' '}
+            {e.all_day ? t('calendar.allDay') : `${formatTime(new Date(e.starts_at))}–${formatTime(new Date(e.ends_at))}`}
+            {e.source && ` · ${t('calendar.fromSource', { name: e.source.name })}`}
+          </ThemedText>
+        </View>
+        <Button
+          variant={e.shared ? 'primary' : 'quiet'}
+          label={e.shared ? t('calendar.shared') : t('calendar.private')}
+          onPress={() => update({ shared: !e.shared })}
+        />
+        {!e.source_id && (
+          <>
+            <IconButton icon="✏️" label={t('calendar.edit')} onPress={onEdit} />
+            <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={onRemove} />
+          </>
+        )}
+      </View>
+      {e.shared && (
+        <Row>
+          <Field
+            placeholder={t('calendar.publicName')}
+            accessibilityLabel={t('calendar.publicName')}
+            value={name}
+            onChangeText={setName}
+            onBlur={saveName}
+            onSubmitEditing={saveName}
+          />
+          {saved && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('calendar.saved')}
+            </ThemedText>
+          )}
+        </Row>
+      )}
+      <ErrorText text={error} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   date: { flexBasis: 140, flexGrow: 1 },
   time: { flexBasis: 90, flexGrow: 1 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  item: { gap: 6, paddingVertical: 6 },
+  itemHead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   itemEditing: { opacity: 0.6 },
 });

@@ -19,7 +19,7 @@ import { Button, Card, Empty, ErrorText, Field, ICON_COLORS, IconButton, Row, Sc
 import { useAuth } from '@/lib/auth';
 import { useCurrentFamily } from '@/lib/family';
 import { useI18n } from '@/lib/i18n';
-import { removeImage, uploadImage, type PickedImage } from '@/lib/images';
+import { pickImage, removeImage, uploadImage, type PickedImage } from '@/lib/images';
 import { useMembers } from '@/lib/members';
 import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
@@ -75,6 +75,24 @@ export default function BoardScreen() {
         setRecipient(null);
         setImage(null);
       }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+    messages.refresh();
+  }
+
+  /** Pridá alebo vymení obrázok pri existujúcom odkaze. */
+  async function attach(m: MessageRow) {
+    const img = await pickImage();
+    if (!img) return;
+    setBusy(true);
+    try {
+      const image_path = await uploadImage(family.id, img);
+      const { error } = await supabase.from('messages').update({ image_path }).eq('id', m.id);
+      setError(error?.message ?? null);
+      if (!error) await removeImage(m.image_path);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -143,7 +161,15 @@ export default function BoardScreen() {
               onNote
               actions={
                 (m.author_id === userId || moderator) && (
-                  <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(m)} />
+                  <>
+                    <IconButton
+                      icon="🖼️"
+                      label={m.image_path ? t('common.changeImage') : t('common.image')}
+                      onPress={() => attach(m)}
+                      disabled={busy}
+                    />
+                    <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => remove(m)} />
+                  </>
                 )
               }
             />

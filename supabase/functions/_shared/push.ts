@@ -53,7 +53,15 @@ const TEXTS: Record<'sk' | 'de' | 'en', Texts> = {
   },
 };
 
-export type PushMessage = { to: string; title: string; body: string; data: Record<string, unknown>; sound: 'default' };
+export type PushMessage = {
+  to: string;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  sound: 'default';
+  priority: 'high';
+  channelId: 'default';
+};
 
 /** Zostaví správy pre všetky tokeny príjemcov v ich jazyku (neznámy jazyk = slovenčina). */
 export function buildMessages(
@@ -65,12 +73,24 @@ export function buildMessages(
     .map((t) => {
       const lang = (t.locale ?? 'sk') in TEXTS ? (t.locale as 'sk' | 'de' | 'en') : 'sk';
       const { title, body } = TEXTS[lang][row.kind](row.payload, row.payload.recipient_id === t.profile_id);
-      return { to: t.expo_token, title, body, data: { kind: row.kind, ...row.payload }, sound: 'default' as const };
+      return { to: t.expo_token, title, body, data: { kind: row.kind, ...row.payload }, sound: 'default' as const, priority: 'high' as const, channelId: 'default' as const };
     });
 }
 
-export async function sendExpoPush(messages: PushMessage[], fetchFn: typeof fetch = fetch, accessToken?: string) {
+export type PushTicketError = { to: string; error: string; message: string };
+
+/**
+ * Odošle správy cez Expo. Expo odpovie 200 aj vtedy, keď konkrétna správa zlyhá
+ * (napr. DeviceNotRegistered, InvalidCredentials); také chyby vráti zvlášť.
+ */
+export async function sendExpoPush(
+  messages: PushMessage[],
+  fetchFn: typeof fetch = fetch,
+  accessToken?: string,
+): Promise<PushTicketError[]> {
+  const errors: PushTicketError[] = [];
   for (let i = 0; i < messages.length; i += 100) {
+    const batch = messages.slice(i, i + 100);
     const res = await fetchFn('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers: {
@@ -78,8 +98,17 @@ export async function sendExpoPush(messages: PushMessage[], fetchFn: typeof fetc
         Accept: 'application/json',
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: JSON.stringify(messages.slice(i, i + 100)),
+      body: JSON.stringify(batch),
     });
     if (!res.ok) throw new Error(`Expo push ${res.status}: ${await res.text()}`);
+    const body = (await res.json().catch(() => null)) as {
+      data?: { status: string; message?: string; details?: { error?: string } }[];
+    } | null;
+    (body?.data ?? []).forEach((ticket, j) => {
+      if (ticket.status === 'error') {
+        errors.push({ to: batch[j]!.to, error: ticket.details?.error ?? 'Unknown', message: ticket.message ?? '' });
+      }
+    });
   }
+  return errors;
 }

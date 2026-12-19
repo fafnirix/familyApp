@@ -154,6 +154,18 @@ describe('rodina a členstvo', () => {
       ),
     );
   });
+
+  it('admin premenuje člena, iní nie a meno musí byť platné', async () => {
+    const name = async () =>
+      (await db.query<{ display_name: string }>(`select display_name from public.profiles where id = $1`, [dieta])).rows[0]!.display_name;
+    await asUser(db, mama, (tx) => tx.query(`select public.rename_member($1, $2, '  Miško Malý ')`, [familyId, dieta]));
+    expect(await name()).toBe('Miško Malý');
+    await fails(asUser(db, otec, (tx) => tx.query(`select public.rename_member($1, $2, 'Iné')`, [familyId, dieta])));
+    await fails(asUser(db, mama, (tx) => tx.query(`select public.rename_member($1, $2, '   ')`, [familyId, dieta])));
+    await fails(asUser(db, mama, (tx) => tx.query(`select public.rename_member($1, $2, 'Cudzí 2')`, [familyId, cudzi])));
+    expect(await name()).toBe('Miško Malý');
+    await asUser(db, mama, (tx) => tx.query(`select public.rename_member($1, $2, 'Miško')`, [familyId, dieta]));
+  });
 });
 
 describe('nástenka', () => {

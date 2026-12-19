@@ -193,7 +193,8 @@
     "google-oauth-callback": { "verify_jwt": false, "import_map": "./functions/deno.json" },
     "redeem-child-code": { "verify_jwt": false, "import_map": "./functions/deno.json" },
     "calendar-sync": { "verify_jwt": false, "import_map": "./functions/deno.json" },
-    "notify": { "verify_jwt": false, "import_map": "./functions/deno.json" }
+    "notify": { "verify_jwt": false, "import_map": "./functions/deno.json" },
+    "web-push-key": { "verify_jwt": true, "import_map": "./functions/deno.json" }
   },
 
   "auth": {

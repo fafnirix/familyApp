@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Empty, ErrorText, Field, DONE_TEXT, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -24,7 +25,7 @@ import { supabase } from '@/lib/supabase';
 import { useMembers } from '@/lib/members';
 import { useLiveQuery } from '@/lib/use-live-query';
 
-type TaskRow = Task & { assignee: { display_name: string } | null };
+type TaskRow = Task & { assignee: { display_name: string; avatar_emoji: string | null; avatar_color: string | null } | null };
 
 const DUE_CHOICES = ['none', 'today', 'tomorrow', 'week'] as const;
 type DueChoice = (typeof DUE_CHOICES)[number];
@@ -185,7 +186,7 @@ export default function TasksScreen() {
   const { rows, error: loadError, loading, refresh } = useLiveQuery<TaskRow>('tasks', family.id, () =>
     supabase
       .from('tasks')
-      .select('*, assignee:profiles!tasks_assignee_id_fkey(display_name)')
+      .select('*, assignee:profiles!tasks_assignee_id_fkey(display_name, avatar_emoji, avatar_color)')
       .eq('family_id', family.id)
       .order('status')
       .order('due_at', { ascending: true, nullsFirst: false })
@@ -317,7 +318,10 @@ export default function TasksScreen() {
             </View>
             {task.notes ? <Text style={styles.notes}>{task.notes}</Text> : null}
             <Attachment path={task.image_path} />
-            <Text style={styles.meta}>{meta.join(' · ')}</Text>
+            <View style={styles.by}>
+              {task.assignee && <Avatar profile={task.assignee} size={22} />}
+              <Text style={[styles.meta, styles.grow]}>{meta.join(' · ')}</Text>
+            </View>
           </Card>
         );
       })}
@@ -326,6 +330,7 @@ export default function TasksScreen() {
 }
 
 const styles = StyleSheet.create({
+  by: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { color: NOTE_TEXT, fontSize: 17, lineHeight: 24, fontWeight: 600 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   grow: { flex: 1 },

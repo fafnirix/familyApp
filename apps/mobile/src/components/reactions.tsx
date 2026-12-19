@@ -7,15 +7,16 @@ import { useI18n } from '@/lib/i18n';
 import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 
+import { Avatar } from './avatar';
 import { Button, ErrorText, Field, IconButton, Row } from './ui';
 
-export type ReactionRow = Reaction & { author: { display_name: string } | null };
+export type ReactionRow = Reaction & { author: { display_name: string; avatar_emoji: string | null; avatar_color: string | null } | null };
 
 /** Výber reakcií rodiny s menom autora; `kind` určuje, či ide o nástenku alebo nákup. */
 export function reactionsQuery(familyId: string, kind: 'message' | 'item') {
   return supabase
     .from('reactions')
-    .select('*, author:profiles!reactions_author_id_fkey(display_name)')
+    .select('*, author:profiles!reactions_author_id_fkey(display_name, avatar_emoji, avatar_color)')
     .eq('family_id', familyId)
     .not(kind === 'message' ? 'message_id' : 'item_id', 'is', null)
     .order('created_at')
@@ -93,6 +94,7 @@ export function Reactions({
     <View style={styles.wrap}>
       {replies.map((r) => (
         <View key={r.id} style={[styles.reply, { backgroundColor: chipBg }]}>
+          <Avatar profile={r.author} size={20} />
           <Text style={[styles.replyText, textColor]}>
             <Text style={styles.bold}>{r.author?.display_name ?? t('common.familyMember')}: </Text>
             {r.body}

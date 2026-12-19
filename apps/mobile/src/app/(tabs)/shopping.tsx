@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Attachment, ImageChooser } from '@/components/images';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Reactions, reactionsQuery, type ReactionRow } from '@/components/reactions';
 import { Button, Card, Empty, ErrorText, Field, DONE_TEXT, ICON_COLORS, IconButton, Row, Screen, Swatch } from '@/components/ui';
@@ -23,7 +24,7 @@ import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
 
-type ItemRow = ShoppingItem & { buyer: { display_name: string } | null };
+type ItemRow = ShoppingItem & { buyer: { display_name: string; avatar_emoji: string | null; avatar_color: string | null } | null };
 
 export default function ShoppingScreen() {
   const { family, role } = useCurrentFamily();
@@ -43,7 +44,7 @@ export default function ShoppingScreen() {
   const items = useLiveQuery<ItemRow>('shopping_items', family.id, () =>
     supabase
       .from('shopping_items')
-      .select('*, buyer:profiles!shopping_items_checked_by_fkey(display_name)')
+      .select('*, buyer:profiles!shopping_items_checked_by_fkey(display_name, avatar_emoji, avatar_color)')
       .eq('family_id', family.id)
       .order('checked')
       .order('created_at')
@@ -211,10 +212,13 @@ export default function ShoppingScreen() {
                     {i.quantity ? ` (${i.quantity})` : ''}
                   </ThemedText>
                   {i.checked && (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
-                      {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
-                    </ThemedText>
+                    <View style={styles.by}>
+                      <Avatar profile={i.buyer} size={20} />
+                      <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+                        {t('shopping.boughtBy', { name: i.buyer?.display_name ?? t('common.familyMember') })}
+                        {i.checked_at ? ` · ${new Date(i.checked_at).toLocaleString(intl)}` : ''}
+                      </ThemedText>
+                    </View>
                   )}
                 </View>
               </View>
@@ -240,6 +244,7 @@ export default function ShoppingScreen() {
 }
 
 const styles = StyleSheet.create({
+  by: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   grow: { flex: 1 },
   // Kúpená položka: obyčajné (nie tučné) písmo, prečiarknuté.

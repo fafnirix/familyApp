@@ -3,6 +3,8 @@
 Aplikácia, v ktorej rodina zdieľa odkazy, nákupný zoznam, úlohy a kalendár. Dospelí aj deti (od 8 rokov, s vlastným telefónom).
 Jazyky: slovenčina, nemčina, angličtina.
 
+Dokumentácia (EN/SK): [wiki](https://github.com/fafnirix/familyApp/wiki), zdroj v `docs/wiki`.
+
 Plán a architektúra: [Rodinná aplikácia – architektúra a plán MVP](https://claude.ai/artifact/YTrecwfX5CyrtLMc2j2FnL)
 
 ## Štruktúra
@@ -50,7 +52,8 @@ cd supabase/functions && deno check */index.ts
 | `calendar-ics-add` | dospelý | pripojí kalendár cez ICS odkaz (iCloud, Outlook, Google), len čítanie |
 | `google-oauth-start`, `google-oauth-callback` | dospelý, Google | prepojenie Google Kalendára (len čítanie) |
 | `calendar-sync` | plánovač, každých 15 minút | stiahne udalosti na 7 dní dozadu a 60 dní dopredu |
-| `notify` | webhook a plánovač | odošle push notifikácie z fronty `notification_outbox` |
+| `notify` | webhook a plánovač | odošle push notifikácie z fronty `notification_outbox` (Expo aj Web Push) |
+| `web-push-key` | web appka | vráti verejný VAPID kľúč pre Web Push |
 
 Nasadenie:
 

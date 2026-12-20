@@ -340,7 +340,7 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
                             .eq("profile_id", m.profile_id),
                         )
                       }>
-                      {FAMILY_ROLES.map((r) => (
+                      {FAMILY_ROLES.filter((r) => r !== "child").map((r) => (
                         <option key={r} value={r}>
                           {t(`role.${r}`)}
                         </option>
@@ -373,7 +373,7 @@ function FamilyPanel({ family, isAdmin, userId }: { family: Family; isAdmin: boo
           <h3 className="text-lg font-semibold">{t("admin.invitations")}</h3>
           <div className="flex gap-2">
             <select className={input} value={inviteRole} onChange={(e) => setInviteRole(e.target.value as FamilyRole)}>
-              {FAMILY_ROLES.map((r) => (
+              {FAMILY_ROLES.filter((r) => r !== "child").map((r) => (
                 <option key={r} value={r}>
                   {t(`role.${r}`)}
                 </option>

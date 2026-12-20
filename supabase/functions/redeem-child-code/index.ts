@@ -20,7 +20,13 @@ Deno.serve(
       .select('child_id')
       .maybeSingle();
     if (error) throw new HttpError(500, error.message);
-    if (!row) throw new HttpError(400, 'Kód neplatí alebo vypršal');
+    if (!row) {
+      // Presnejší dôvod, aby rodič vedel, čo urobiť.
+      const { data: known } = await admin.from('child_login_codes').select('used_at, expires_at').eq('code_hash', hash).maybeSingle();
+      if (!known) throw new HttpError(400, 'Kód nepoznám. Skontroluj písmená alebo vygeneruj nový.');
+      if (known.used_at) throw new HttpError(400, 'Tento kód už bol použitý. Vygeneruj nový.');
+      throw new HttpError(400, 'Kód vypršal. Vygeneruj nový.');
+    }
 
     const { data: user, error: userErr } = await admin.auth.admin.getUserById(row.child_id);
     if (userErr || !user.user?.email) throw new HttpError(500, 'Účet dieťaťa sa nenašiel');

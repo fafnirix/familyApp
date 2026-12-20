@@ -26,8 +26,8 @@ Deno.serve(
     }
     if (member.status !== 'active') throw new HttpError(409, 'Dieťa ešte musí schváliť admin rodiny');
 
-    // Staré nepoužité kódy dieťaťa zneplatní.
-    await admin.from('child_login_codes').delete().eq('child_id', child_id).is('used_at', null);
+    // Staré kódy nechá platiť do ich vypršania (rodič mohol ťuknúť dvakrát), zmaže len vypršané.
+    await admin.from('child_login_codes').delete().eq('child_id', child_id).lt('expires_at', new Date().toISOString());
     const code = randomCode();
     const expiresAt = new Date(Date.now() + TTL_MS).toISOString();
     const { error } = await admin.from('child_login_codes').insert({

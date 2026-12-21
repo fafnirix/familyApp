@@ -52,6 +52,7 @@ const en: Messages = {
   'board.forName': 'For {name}',
   'shopping.bought': 'Bought',
   'shopping.boughtBy': 'Bought by {name}',
+  'shopping.addedBy': 'Added by {name}',
   'shopping.markBought': 'Bought',
   'shopping.undoBought': 'Undo',
   'shopping.allBought': 'Everything bought 🎉',

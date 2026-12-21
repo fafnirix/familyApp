@@ -51,6 +51,7 @@ const sk = {
   'board.forName': 'Pre {name}',
   'shopping.bought': 'Kúpené',
   'shopping.boughtBy': 'Kúpil(a) {name}',
+  'shopping.addedBy': 'Pridal(a) {name}',
   'shopping.markBought': 'Kúpené',
   'shopping.undoBought': 'Vrátiť',
   'shopping.allBought': 'Všetko kúpené 🎉',

@@ -24,7 +24,8 @@ import { deleteById } from '@/lib/mutations';
 import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from '@/lib/use-live-query';
 
-type ItemRow = ShoppingItem & { buyer: { display_name: string; avatar_emoji: string | null; avatar_color: string | null } | null };
+type Who = { display_name: string; avatar_emoji: string | null; avatar_color: string | null } | null;
+type ItemRow = ShoppingItem & { buyer: Who; adder: Who };
 
 export default function ShoppingScreen() {
   const { family, role } = useCurrentFamily();
@@ -44,7 +45,9 @@ export default function ShoppingScreen() {
   const items = useLiveQuery<ItemRow>('shopping_items', family.id, () =>
     supabase
       .from('shopping_items')
-      .select('*, buyer:profiles!shopping_items_checked_by_fkey(display_name, avatar_emoji, avatar_color)')
+      .select(
+        '*, buyer:profiles!shopping_items_checked_by_fkey(display_name, avatar_emoji, avatar_color), adder:profiles!shopping_items_added_by_fkey(display_name, avatar_emoji, avatar_color)',
+      )
       .eq('family_id', family.id)
       .order('checked')
       .order('created_at')
@@ -211,6 +214,14 @@ export default function ShoppingScreen() {
                     {i.name}
                     {i.quantity ? ` (${i.quantity})` : ''}
                   </ThemedText>
+                  {!i.checked && i.adder && (
+                    <View style={styles.by}>
+                      <Avatar profile={i.adder} size={20} />
+                      <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+                        {t('shopping.addedBy', { name: i.adder.display_name })}
+                      </ThemedText>
+                    </View>
+                  )}
                   {i.checked && (
                     <View style={styles.by}>
                       <Avatar profile={i.buyer} size={20} />

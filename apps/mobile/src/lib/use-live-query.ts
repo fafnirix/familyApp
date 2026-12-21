@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { AppState } from 'react-native';
+
 import { supabase } from './supabase';
+
+/** Záložné obnovenie, keby Realtime spojenie vypadlo (telefón v pozadí, slabý signál). */
+const POLL_MS = 20_000;
 
 type Result<T> = { data: T[] | null; error: { message: string } | null };
 
@@ -36,7 +41,18 @@ export function useLiveQuery<T>(table: string, familyId: string, load: () => Pro
       .on('postgres_changes', { event: '*', schema: 'public', table, filter: `family_id=eq.${familyId}` }, run)
       // DELETE udalosti Realtime nefiltruje podľa stĺpcov, preto ich počúvame zvlášť.
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table }, run)
-      .subscribe();
+      // Po (znovu)pripojení načítaj, čo sa medzitým zmenilo.
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') run();
+      });
+    // Návrat appky z pozadia: Realtime zmeny počas spánku nedoručí.
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') run();
+    });
+    const poll = setInterval(() => {
+      const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
+      if (AppState.currentState === 'active' && visible) run();
+    }, POLL_MS);
     // Po návrate do okna (web) alebo appky načítaj znova pre istotu.
     const onVisible = () => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') run();
@@ -44,6 +60,8 @@ export function useLiveQuery<T>(table: string, familyId: string, load: () => Pro
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
+      appState.remove();
+      clearInterval(poll);
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(channel);
     };

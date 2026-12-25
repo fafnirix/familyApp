@@ -37,7 +37,7 @@ Pravidlá vynucuje databáza, appka len skrýva tlačidlá, ktoré nemôžeš po
 
 ## Nákup
 
-- Viac zoznamov, každý vo vlastnej farbe; zoznam sa dá archivovať alebo zmazať.
+- Viac zoznamov, každý vo vlastnej farbe. **Zoznam vybavený** presunie zoznam do **Archívu** na konci záložky, odkiaľ sa dá obnoviť alebo zmazať; **Zmazať celý zoznam** ho odstráni hneď.
 - ✓ označí položku ako kúpenú: zošedne, je preškrtnutá a ukáže, kto ju kúpil.
 - 💬 odpoveď, 🖼️ obrázok, ✕ zmazať.
 

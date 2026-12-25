@@ -37,7 +37,7 @@ The database enforces these rules; the app only hides buttons you cannot use.
 
 ## Shopping
 
-- Several lists, each with its own colour; archive or delete a list.
+- Several lists, each with its own colour. **List done** moves a list to the **Archive** at the bottom of the tab, where it can be restored or deleted; **Delete whole list** removes it at once.
 - Tap ✓ to mark an item bought; it turns grey and crossed out and shows who bought it.
 - 💬 to reply, 🖼️ to add a picture, ✕ to delete.
 

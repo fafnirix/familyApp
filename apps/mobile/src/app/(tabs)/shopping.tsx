@@ -39,9 +39,12 @@ export default function ShoppingScreen() {
   const [image, setImage] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const lists = useLiveQuery<ShoppingList>('shopping_lists', family.id, () =>
-    supabase.from('shopping_lists').select('*').eq('family_id', family.id).eq('archived', false).order('created_at'),
+  const allLists = useLiveQuery<ShoppingList>('shopping_lists', family.id, () =>
+    supabase.from('shopping_lists').select('*').eq('family_id', family.id).order('created_at'),
   );
+  const lists = { ...allLists, rows: allLists.rows.filter((l) => !l.archived) };
+  const archived = allLists.rows.filter((l) => l.archived);
+  const [showArchive, setShowArchive] = useState(false);
   const items = useLiveQuery<ItemRow>('shopping_items', family.id, () =>
     supabase
       .from('shopping_items')
@@ -131,6 +134,19 @@ export default function ShoppingScreen() {
     setError(error?.message ?? (data?.length ? null : t('common.notAllowed')));
     setSelectedId(null);
     lists.refresh();
+  }
+
+  async function restoreList(id: string) {
+    const { data, error } = await supabase.from('shopping_lists').update({ archived: false }).eq('id', id).select('id');
+    setError(error?.message ?? (data?.length ? null : t('common.notAllowed')));
+    if (!error) setSelectedId(id);
+    lists.refresh();
+  }
+
+  async function removeArchived(id: string) {
+    setError(await deleteById('shopping_lists', id, t('common.notAllowed')));
+    lists.refresh();
+    items.refresh();
   }
 
   async function removeList() {
@@ -250,6 +266,34 @@ export default function ShoppingScreen() {
           <Button variant="quiet" label={t('shopping.deleteList')} onPress={removeList} />
         </Row>
       )}
+      {can(role, 'shopping.list.manage') && archived.length > 0 && (
+        <>
+          <Button
+            variant="quiet"
+            label={`${t('shopping.archive')} (${archived.length}) ${showArchive ? '▲' : '▼'}`}
+            onPress={() => setShowArchive((v) => !v)}
+          />
+          {showArchive &&
+            archived.map((l) => {
+              const count = items.rows.filter((i) => i.list_id === l.id).length;
+              return (
+                <Card key={l.id}>
+                  <View style={styles.line}>
+                    <View style={[styles.dot, { backgroundColor: (NOTE_PALETTE[l.color] ?? NOTE_PALETTE.blue).accent }]} />
+                    <View style={styles.grow}>
+                      <ThemedText>{l.name}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {t('shopping.archivedItems', { n: String(count) })}
+                      </ThemedText>
+                    </View>
+                    <Button variant="quiet" label={t('shopping.restore')} onPress={() => restoreList(l.id)} />
+                    <IconButton icon="✕" color={ICON_COLORS.danger} label={t('common.delete')} onPress={() => removeArchived(l.id)} />
+                  </View>
+                </Card>
+              );
+            })}
+        </>
+      )}
     </Screen>
   );
 }
@@ -258,5 +302,6 @@ const styles = StyleSheet.create({
   by: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   grow: { flex: 1 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
   // Kúpená položka: obyčajné (nie tučné) písmo, prečiarknuté.
 });
